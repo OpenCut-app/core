@@ -1,0 +1,22 @@
+{
+  "name": "@opencut/media-mediabunny",
+  "version": "0.1.0",
+  "description": "The media backend for browsers: Mediabunny with WebCodecs, and canvas for still pictures.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "mediabunny": "1.66.8",
+    "playwright-core": "1.66.1"
+  }
+}

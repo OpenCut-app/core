@@ -1,0 +1,14 @@
+{
+  "name": "@opencut/media-ffmpeg",
+  "version": "0.1.0",
+  "description": "The media backend for Node: the FFmpeg and ffprobe command-line tools.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  }
+}
