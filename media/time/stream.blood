@@ -1,0 +1,55 @@
+namespace media.time
+
+/// Stream time is measured in ticks of seconds / ticks_per_unit.
+@derive(Copy)
+@repr(C)
+pub struct StreamClock {
+    pub start: i64
+    pub seconds: i32
+    pub ticks_per_unit: i32
+}
+
+pub fn timestamp(clock: StreamClock, at: foundation.time.Fraction) -> i64 {
+    let rate = foundation.time.Fraction { n: clock.ticks_per_unit.to_i64(), d: clock.seconds.to_u64() }
+    foundation.time.ticks(at, rate, .Floor, clock.start)
+}
+
+pub fn stream_duration(clock: StreamClock, ticks: i64) -> foundation.time.Fraction {
+    if ticks <= 0 || clock.seconds <= 0 || clock.ticks_per_unit <= 0 { return foundation.time.INVALID }
+    let tick = foundation.time.fraction(clock.seconds.to_i64(), clock.ticks_per_unit.to_u64())
+    foundation.time.multiply(foundation.time.Fraction { n: ticks, d: 1 }, tick)
+}
+
+pub fn stream_sample(clock: StreamClock, timestamp: i64, sample_rate: u32) -> i64 {
+    let samples = clock.seconds.to_u64() * sample_rate.to_u64()
+    foundation.time.rescale_ticks(timestamp, clock.start, samples, clock.ticks_per_unit.to_u64(), .Nearest)
+}
+
+pub fn sample_at(at: foundation.time.Fraction, sample_rate: u32) -> i64 {
+    if sample_rate == 0 { return 0 }
+    let rate = foundation.time.Fraction { n: sample_rate.to_i64(), d: 1 }
+    foundation.time.ticks(at, rate, .Nearest, 0)
+}
+
+test "half sample ties round to the later sample on both sides of stream zero" {
+    let clock = StreamClock { start: 5, seconds: 1, ticks_per_unit: 96000 }
+    assert stream_sample(clock, 4, 48000) == 0
+    assert stream_sample(clock, 6, 48000) == 1
+    assert timestamp(clock, foundation.time.fraction(-1, 200000)) == 4
+}
+
+test "only the final timestamp saturates when the stream starts below zero" {
+    let clock = StreamClock { start: -9, seconds: 1, ticks_per_unit: 2 }
+    assert timestamp(clock, foundation.time.fraction(1i64 << 62, 1)) == std.i64.MAX - 8
+    assert timestamp(clock, foundation.time.fraction(std.i64.MAX, 1)) == std.i64.MAX
+    assert stream_sample(clock, std.i64.MAX, 1) == (1i64 << 62) + 4
+    assert sample_at(foundation.time.fraction(std.i64.MIN, 1), 48000) == std.i64.MIN
+}
+
+test "duration requires a positive time base and tick count" {
+    let clock = StreamClock { start: -10, seconds: 1001, ticks_per_unit: 30000 }
+    assert stream_duration(clock, 30) == foundation.time.fraction(1001, 1000)
+    assert stream_duration(clock, 0) == foundation.time.INVALID
+    assert stream_duration(StreamClock { seconds: 0, ..clock }, 1) == foundation.time.INVALID
+    assert stream_duration(StreamClock { ticks_per_unit: -1, ..clock }, 1) == foundation.time.INVALID
+}
