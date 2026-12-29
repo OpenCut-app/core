@@ -1,0 +1,12 @@
+{
+  "name": "@opencut/media",
+  "version": "0.1.0",
+  "description": "The media decoding and encoding interface: capabilities, jobs and probe results.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./coding.ts",
+    "./contract": "./contract.ts"
+  }
+}

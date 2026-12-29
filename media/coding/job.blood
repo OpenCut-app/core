@@ -1,0 +1,119 @@
+namespace media.coding
+
+/// A video stream or a single picture to write. Zero means "keep the input's
+/// value" for sizes and rates, and "no target" for `bit_rate`.
+@derive(std.Json)
+pub struct Video {
+    codec: str
+    /// The input stream to read: its pictures, or its sound for a waveform.
+    stream: u32 = 0
+    picture: Picture = .Stream
+    /// Write one picture rather than a timed stream.
+    still: bool = false
+    width: u32 = 0
+    height: u32 = 0
+    /// A fixed output rate in frames per second.
+    frame_rate: u32 = 0
+    /// The highest rate to keep; faster input drops frames.
+    max_frame_rate: u32 = 0
+    /// Bits per second. Without one a lossy codec follows `quality`.
+    bit_rate: u64 = 0
+    /// Perceptual quality from 0 to 100 for a lossy codec without a bit rate.
+    quality: u32 = 0
+    /// An animation repeats forever.
+    repeat: bool = false
+    /// Where reading starts, and which decoded picture after it a still keeps.
+    seek_ms: u64 = 0
+    frame: u64 = 0
+    /// RGB colors for drawn pictures, such as a waveform.
+    colors: Vec<u32> = Vec.new()
+}
+
+@derive(std.Json)
+pub struct Audio {
+    codec: str
+    stream: u32 = 0
+    /// Bits per second. Zero leaves a lossless or fixed-rate codec alone.
+    bit_rate: u64 = 0
+    sample_rate: u32 = 0
+    channels: u32 = 0
+}
+
+@derive(std.Json)
+pub struct Subtitle {
+    codec: str
+    stream: u32 = 0
+}
+
+/// One output file in one container. Metadata and chapters are not copied.
+@derive(std.Json)
+pub struct Job {
+    container: str
+    video: Option<Video> = .None
+    audio: Option<Audio> = .None
+    subtitle: Option<Subtitle> = .None
+    /// Length of the output, for progress and for clips made from a still.
+    duration_ms: u64 = 0
+    /// Bytes the whole file must fit in. The bit rates were planned for it.
+    size_limit: u64 = 0
+}
+
+/// Small grayscale pictures sampled from a video stream, `width` by `height`
+/// bytes each: every `every`th decoded picture after `seek_ms`, `count` at most.
+@derive(Copy, std.Json)
+pub struct Frames {
+    stream: u32 = 0
+    width: u32
+    height: u32
+    count: u32
+    every: u32 = 1
+    seek_ms: u64 = 0
+}
+
+/// Decoded sound from one stream: interleaved 32-bit float samples,
+/// little-endian, at this rate and channel count.
+@derive(Copy, std.Json)
+pub struct Samples {
+    stream: u32 = 0
+    sample_rate: u32
+    channels: u32
+}
+
+/// The primary picture stream: not cover art. `width` and `height` are the
+/// displayed size, after pixel aspect and rotation.
+@derive(std.Json)
+pub struct VideoTrack {
+    index: u32
+    codec: str
+    width: u32
+    height: u32
+    frame_rate_n: u32 = 0
+    frame_rate_d: u32 = 1
+    /// The stream is one picture, as in a photo.
+    still: bool = false
+}
+
+@derive(std.Json)
+pub struct AudioTrack {
+    index: u32
+    codec: str
+    channels: u32
+    sample_rate: u32
+}
+
+@derive(std.Json)
+pub struct SubtitleTrack {
+    index: u32
+    codec: str
+}
+
+/// What a backend reads from a file.
+@derive(std.Json)
+pub struct Info {
+    container: str
+    duration_ms: u64 = 0
+    video: Option<VideoTrack> = .None
+    audio: Option<AudioTrack> = .None
+    subtitle: Option<SubtitleTrack> = .None
+    tags: Map<str, str> = Map.new()
+}

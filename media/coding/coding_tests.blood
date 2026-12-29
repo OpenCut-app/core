@@ -1,0 +1,53 @@
+namespace media.coding
+
+priv fn reported() -> Capabilities {
+    Capabilities {
+        read: [Support { container: "mp4", video: ["h264"], audio: ["aac"] }]
+        write: [
+            Support { container: "webm", video: ["vp9"], audio: ["opus"] },
+            Support { container: "webp", video: ["webp"], image: ["webp"] },
+            Support { container: "png", image: ["png"] },
+        ]
+        pictures: [.Stream]
+    }
+}
+
+test "a reported backend answers per container, stream and direction" {
+    provide { Backend.Reported(reported()) } {
+        assert Backend.writes("webm", .Video, "vp9") && Backend.writes("webm", .Audio, "opus")
+        assert !Backend.writes("webm", .Video, "h264") && !Backend.writes("mp4", .Video, "h264")
+        assert Backend.reads("mp4", .Video, "h264") && !Backend.reads("webm", .Video, "vp9")
+        assert Backend.writes("webp", .Image, "webp") && Backend.writes("webp", .Video, "webp")
+        assert Backend.writes("png", .Image, "png") && !Backend.writes("png", .Video, "png")
+        assert Backend.draws(.Stream) && !Backend.draws(.Waveform)
+    }
+}
+
+test "an empty report supports nothing and the unrestricted layer everything" {
+    provide { Backend.Reported(Capabilities {}) } {
+        assert !Backend.writes("mp4", .Video, "h264") && !Backend.draws(.Stream)
+    }
+    provide { Backend.Unrestricted } {
+        assert Backend.writes("anything", .Subtitle, "at all") && Backend.draws(.Waveform)
+    }
+}
+
+test "the exchanged data round-trips through JSON in snake case" {
+    let report: Capabilities = std.json.decode_bytes(b"{\"write\":[{\"container\":\"wav\",\"audio\":[\"pcm_s16le\"]}],\"pictures\":[\"still\",\"waveform\"]}")?
+    assert report.read.is_empty() && report.write[0].audio[0] == "pcm_s16le"
+    assert report.pictures.contains(.Still) && report.pictures.contains(.Waveform)
+
+    let job = Job {
+        container: "mp4", duration_ms: 5000
+        video: .Some(Video { codec: "h264", picture: .Still, width: 640, height: 360, frame_rate: 30, bit_rate: 900_000 })
+        audio: .None
+    }
+    let text = std.json.encode(job)
+    assert text.contains("\"picture\":\"still\"") && text.contains("\"audio\":null")
+    let back: Job = std.json.decode_bytes(std.bytes.of_str(text).view_of())?
+    assert back.video is .Some(Video { codec: "h264", picture: .Still, width: 640, .. })
+
+    let info: Info = std.json.decode_bytes(b"{\"container\":\"mov\",\"video\":{\"index\":0,\"codec\":\"hevc\",\"width\":4032,\"height\":3024,\"still\":true},\"tags\":{\"title\":\"x\"}}")?
+    assert info.video is .Some(VideoTrack { still: true, frame_rate_d: 1, .. }) && info.audio is .None
+    assert info.tags.get("title")? == "x"
+}
