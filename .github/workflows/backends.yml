@@ -1,0 +1,30 @@
+name: Media backends
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - name: Install a headless browser
+        run: npx playwright-core install --with-deps chromium
+      - run: node node_modules/typescript/bin/tsc --noEmit -p .
+      - run: npm test
+        env:
+          OPENCUT_FULL_FFMPEG: "1"
