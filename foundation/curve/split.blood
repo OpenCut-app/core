@@ -1,0 +1,118 @@
+namespace foundation.curve
+
+fn linear_key(time: foundation.time.Fraction, value: f32) -> Key {
+    Key { time: time, value: value, easing: .Linear }
+}
+
+/// Keep the prefix and return the continuation in its own local time.
+pub fn cut(mut keys: Vec<Key>, at: foundation.time.Fraction, space: Space) -> Vec<Key> fails { foundation.time.Overflow } {
+    if keys.is_empty() { return [] }
+    let (left, right) = divide(keys, at, space)?
+    for i in 0..right.len() {
+        right[i].time = foundation.time.checked(foundation.time.subtract(right[i].time, at))?
+    }
+    keys = move left
+    right
+}
+
+pub fn truncate(mut keys: Vec<Key>, end: foundation.time.Fraction, space: Space) fails { foundation.time.Overflow } {
+    if keys.is_empty() || foundation.time.compare(keys[keys.len() - 1].time, end) <= 0 { return }
+    let (left, _) = divide(keys, end, space)?
+    keys = move left
+}
+
+fn divide(keys: [Key], at: foundation.time.Fraction, space: Space) -> (Vec<Key>, Vec<Key>) fails { foundation.time.Overflow } {
+    let next = lower_bound(keys, at)
+    if next == keys.len() { return (keys.to_vec(), [linear_key(at, keys[next - 1].value)]) }
+
+    let left: Vec<Key> = Vec.with_capacity(next + 1)
+    let right: Vec<Key> = Vec.with_capacity(keys.len() - next + 1)
+    if keys[next].time == at || next == 0 {
+        for i in 0..next { left.push(keys[i]) }
+        left.push(if keys[next].time == at { keys[next] } else { linear_key(at, keys[next].value) })
+    } else {
+        for i in 0..next - 1 { left.push(keys[i]) }
+        let start = keys[next - 1]
+        let end = keys[next]
+        let boundary = linear_key(at, interpolate(start, end, at, space))
+        if start.value != end.value && start.easing is .Bezier(points) {
+            cut_bezier(start, points, boundary, end, space, mut left, mut right)?
+        } else {
+            left.push(start)
+            left.push(boundary)
+            right.push(Key { time: at, value: boundary.value, ..start })
+        }
+    }
+    for i in next..keys.len() { right.push(keys[i]) }
+    (move left, move right)
+}
+
+fn cut_bezier(start: Key, points: Bezier, cut: Key, end: Key, space: Space, mut left: Vec<Key>, mut right: Vec<Key>) fails { foundation.time.Overflow } {
+    let curve = Segment { bezier: points, from: space.decode(start.value), to: space.decode(end.value) }
+    let t = foundation.time.proportion(start.time, end.time, cut.time)
+    let parts = split_segment(curve, t)
+    let middle = cut
+    // A cut can push a time control outside its segment. Splitting first
+    // at parameter 1/2 orders both control polygons in time.
+    if !parts.bounded() {
+        let halves = halve_segment(curve)
+        let at = interior_time(start.time, end.time, cut.time, halves.before.end.x)
+        if at.d > 0 {
+            middle = linear_key(at, space.encode(halves.before.end.y))
+            parts = halves
+        }
+    }
+    let side = foundation.time.compare(middle.time, cut.time)
+    if side > 0 {
+        let halves = split_span(parts.before, foundation.time.proportion(start.time, middle.time, cut.time))
+        append(mut left, start, cut, halves.before, space)?
+        left.push(cut)
+        append(mut right, cut, middle, halves.after, space)?
+        append(mut right, middle, end, parts.after, space)?
+        return
+    }
+    append(mut left, start, middle, parts.before, space)?
+    if side < 0 {
+        let halves = split_span(parts.after, foundation.time.proportion(middle.time, end.time, cut.time))
+        append(mut left, middle, cut, halves.before, space)?
+        left.push(cut)
+        append(mut right, cut, end, halves.after, space)?
+        return
+    }
+    left.push(cut)
+    append(mut right, middle, end, parts.after, space)?
+}
+
+fn append(mut out: Vec<Key>, start: Key, end: Key, span: Span, space: Space) fails { foundation.time.Overflow } {
+    let from = space.decode(start.value)
+    let to = space.decode(end.value)
+    if fit_span(span, from, to) is .Some(first) {
+        out.push(Key { easing: .Bezier(first), ..start })
+        return
+    }
+
+    // A nonconstant cubic with equal endpoints can cross their value at
+    // most once inside the span. Two interior samples find a distinct key.
+    let best: f32 = -1.0
+    let a = linear_key(start.time, start.value)
+    let b = a
+    let duration = foundation.time.checked(foundation.time.subtract(end.time, start.time))?
+    for third in 1..3i64 {
+        let halves = split_span(span, third.to_f64() / 3.0)
+        let value = space.encode(halves.before.end.y)
+        let distance = (value - start.value).abs()
+        if distance < best { continue }
+        let offset = foundation.time.multiply(duration, foundation.time.Fraction { n: third, d: 3 })
+        if offset.d == 0 { continue }
+        let at = foundation.time.add(start.time, offset)
+        if at.d == 0 { continue }
+        let mid = space.decode(value)
+        let second = fit_span(halves.after, mid, to) ?? continue
+        let first = fit_span(halves.before, from, mid) ?? continue
+        a = Key { easing: .Bezier(first), ..start }
+        b = Key { time: at, value: value, easing: .Bezier(second) }
+        best = distance
+    }
+    out.push(a)
+    if best >= 0.0 { out.push(b) }
+}

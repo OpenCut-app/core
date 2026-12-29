@@ -1,0 +1,23 @@
+namespace foundation.color
+
+/// Straight-alpha sRGB, every component in 0..1.
+@derive(Copy, Eq, std.Json)
+@repr(C)
+pub struct Rgba {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub a: f32
+}
+
+pub const BLACK: Rgba = Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }
+pub const WHITE: Rgba = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+
+pub fn Rgba.is_finite(color: Rgba) -> bool {
+    color.r.is_finite() && color.g.is_finite() && color.b.is_finite() && color.a.is_finite()
+}
+
+pub fn byte(value: f32) -> u8 {
+    // Adding the half unit in f32 can round a value just below 0.5 up to 1.
+    ((value * 255.0).to_f64() + 0.5).clamp(0.0, 255.0).to_u8()
+}

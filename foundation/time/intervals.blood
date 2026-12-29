@@ -1,0 +1,29 @@
+namespace foundation.time
+
+@repr(C)
+@derive(Copy, std.Json)
+pub struct Interval {
+    pub start: Fraction
+    pub end: Fraction
+}
+
+pub fn merge_intervals(mut spans: [Interval]) -> u64 {
+    spans.sort_by { a, b =>
+        let cmp = compare(a.start, b.start)
+        let order = if cmp == 0 { compare(a.end, b.end) } else { cmp }
+        if order < 0 { .Less } else if order > 0 { .Greater } else { .Equal }
+    }
+    let used = 0u64
+    for i in 0..spans.len {
+        let current = spans[i]
+        if used > 0 && compare(current.start, spans[used - 1].end) <= 0 {
+            if compare(current.end, spans[used - 1].end) > 0 {
+                spans[used - 1].end = current.end
+            }
+        } else {
+            spans[used] = current
+            used += 1
+        }
+    }
+    used
+}

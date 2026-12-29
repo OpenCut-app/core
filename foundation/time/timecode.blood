@@ -1,0 +1,68 @@
+namespace foundation.time
+
+// At fractional rates a wall second can begin between frame boundaries.
+pub fn format_timecode(value: Fraction, rate: Fraction, mut out: [u8]) -> u64 {
+    let at = if value.n <= 0 { ZERO } else { value }
+    let seconds = at.n.to_u64() / at.d
+    let first = index(Fraction { n: seconds.to_i64(), d: 1 }, rate, .Ceil)
+    let current = index(at, rate, .Floor)
+    let frame = if less(current, first) { 0u64 } else { minus(current, first).lo }
+    let fields = [seconds / 3600, seconds / 60 % 60, seconds % 60, frame]
+    // Hours and frames each fit in 20 digits. Minutes and seconds take two each, plus three separators.
+    let text = [0u8; 47]
+    let cursor = 0u64
+    for field in fields {
+        if cursor > 0 {
+            text[cursor] = ':'
+            cursor += 1
+        }
+        if field < 10 {
+            text[cursor] = '0'
+            cursor += 1
+        }
+        cursor = std.text.write_decimal(mut text, cursor, field)
+    }
+    foundation.buffer.write(mut out, text[0..cursor])
+}
+
+pub fn parse_timecode(text: [u8], rate: Fraction) -> Fraction {
+    if rate.n <= 0 { return INVALID }
+    let input = std.bytes.to_str(text) ?? return INVALID
+    let parts = std.text.splitn(input, ":", 5)
+    let count = parts.len()
+    if count < 2 || count > 4 { return INVALID }
+    let fields: [u64; 4] = [0, 0, 0, 0]
+    let i = if count == 2 { 1u64 } else { 0u64 }
+    for part in parts {
+        let trimmed = std.text.trim(part)
+        let digits = std.text.strip_prefix(trimmed, "+") ?? trimmed
+        fields[i] = std.num.parse_u64(digits) ?? return INVALID
+        i += 1
+    }
+    if (count > 2 && fields[1] >= 60) || fields[2] >= 60 { return INVALID }
+    let hours = fields[0].checked_mul(3600) ?? return INVALID
+    let minutes = fields[1].checked_mul(60) ?? return INVALID
+    let elapsed = hours.checked_add(minutes) ?? return INVALID
+    let seconds = elapsed.checked_add(fields[2]) ?? return INVALID
+    if seconds > std.i64.MAX.to_u64() { return INVALID }
+    let start = Fraction { n: seconds.to_i64(), d: 1 }
+    if count < 4 { return start }
+    let frame = plus(index(start, rate, .Ceil), word(fields[3]))
+    let at = boundary(frame, false, rate)
+    if at.d == 0 || at.n.to_u64() / at.d != seconds { return INVALID }
+    at
+}
+
+test "timecode reports wide hours and frame numbers before writing any digits" {
+    let at = fraction(720001, 2)
+    let rate = fraction(240, 1)
+    let expected = b"100:00:00:120"
+    let text = [42u8; 16]
+    for capacity in 0..expected.len() {
+        assert format_timecode(at, rate, mut text[0..capacity]) == expected.len()
+    }
+    for byte in text { assert byte == 42 }
+    assert format_timecode(at, rate, mut text) == expected.len()
+    assert std.bytes.eq(text[0..expected.len()], expected)
+    assert text[expected.len()] == 42
+}

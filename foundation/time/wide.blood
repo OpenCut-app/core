@@ -1,0 +1,69 @@
+namespace foundation.time
+
+priv fn word(x: u64) -> std.u64.Wide {
+    std.u64.Wide { hi: 0, lo: x }
+}
+
+priv fn is_zero(n: std.u64.Wide) -> bool { n.hi == 0 && n.lo == 0 }
+
+priv fn less(a: std.u64.Wide, b: std.u64.Wide) -> bool {
+    a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo)
+}
+
+priv fn plus(a: std.u64.Wide, b: std.u64.Wide) -> std.u64.Wide {
+    let (lo, carry) = a.lo.carrying_add(b.lo, false)
+    std.u64.Wide { hi: a.hi + b.hi + (if carry { 1 } else { 0 }), lo: lo }
+}
+
+priv fn minus(a: std.u64.Wide, b: std.u64.Wide) -> std.u64.Wide {
+    let (lo, borrow) = a.lo.borrowing_sub(b.lo, false)
+    std.u64.Wide { hi: a.hi - b.hi - (if borrow { 1 } else { 0 }), lo: lo }
+}
+
+priv fn div_rem(n: std.u64.Wide, d: u64) -> (std.u64.Wide, u64) {
+    if n.hi == 0 { return (word(n.lo / d), n.lo % d) }
+    let top = std.u64.Wide { hi: n.hi % d, lo: n.lo }
+    let (lo, rem) = std.u64.div_rem_wide(top, d) ?? {
+        assert false
+        (0u64, 0u64)
+    }
+    (std.u64.Wide { hi: n.hi / d, lo: lo }, rem)
+}
+
+// A two-word divisor leaves at most one word of quotient.
+priv fn divide(n: std.u64.Wide, d: std.u64.Wide) -> (std.u64.Wide, std.u64.Wide) {
+    if d.hi == 0 {
+        let (q, r) = div_rem(n, d.lo)
+        return (q, word(r))
+    }
+    if less(n, d) { return (word(0), n) }
+    let bits = d.hi.leading_zeros() - n.hi.leading_zeros()
+    let q = 0u64
+    let r = n
+    loop {
+        let shifted = if bits == 0 { d } else {
+            std.u64.Wide {
+                hi: (d.hi << bits) | (d.lo >> (64 - bits))
+                lo: d.lo << bits
+            }
+        }
+        if !less(r, shifted) {
+            q |= 1u64 << bits
+            r = minus(r, shifted)
+        }
+        if bits == 0 { break }
+        bits -= 1
+    }
+    (word(q), r)
+}
+
+priv fn gcd(a: u64, b: u64) -> u64 {
+    let x = a
+    let y = b
+    while y != 0 {
+        let next = x % y
+        x = y
+        y = next
+    }
+    x
+}

@@ -1,0 +1,157 @@
+namespace foundation.geom
+
+@repr(C, u32)
+@derive(Copy, Eq)
+pub enum Segment {
+    MoveTo(Point)
+    LineTo(Point)
+    CubicTo { c1: Point, c2: Point, to: Point }
+    Close
+}
+
+/// `handle_in` and `handle_out` are offsets from `position`.
+@derive(Copy, Eq, std.Json)
+@repr(C)
+pub struct Anchor {
+    pub position: Point
+    pub handle_in: Point
+    pub handle_out: Point
+}
+
+/// Cubic handle length, as a fraction of the radius, for a quarter circle.
+const KAPPA: f32 = 0.552_284_8
+
+/// All path writers report the full count even when only a prefix fits.
+priv fn put(mut out: [Segment], mut count: u64, segment: Segment) {
+    if count < out.len() { out[count] = segment }
+    count += 1
+}
+
+pub fn move_to(mut out: [Segment], mut count: u64, to: Point) {
+    put(mut out, mut count, .MoveTo(to))
+}
+
+pub fn line_to(mut out: [Segment], mut count: u64, to: Point) {
+    put(mut out, mut count, .LineTo(to))
+}
+
+pub fn cubic_to(mut out: [Segment], mut count: u64, c1: Point, c2: Point, to: Point) {
+    put(mut out, mut count, .CubicTo { c1, c2, to })
+}
+
+pub fn close(mut out: [Segment], mut count: u64) {
+    put(mut out, mut count, .Close)
+}
+
+/// Starts the outline at its first point and draws a line to any other.
+pub fn vertex_to(mut out: [Segment], mut count: u64, to: Point) {
+    if count == 0 { move_to(mut out, mut count, to) } else { line_to(mut out, mut count, to) }
+}
+
+pub fn transform(mut path: [Segment], map: Affine) {
+    for i in 0..path.len() {
+        path[i] = match path[i] {
+            .MoveTo(to) => .MoveTo(map.apply(to))
+            .LineTo(to) => .LineTo(map.apply(to))
+            .CubicTo { c1, c2, to } => .CubicTo { c1: map.apply(c1), c2: map.apply(c2), to: map.apply(to) }
+            .Close => .Close
+        }
+    }
+}
+
+/// A rectangle with circular corners of `radius`, clamped to half the
+/// shorter side. Writes the prefix that fits and returns the full count.
+pub fn rounded_rect(rect: Rect, radius: f32, mut out: [Segment]) -> u64 {
+    let x0 = rect.origin.x
+    let y0 = rect.origin.y
+    let x1 = x0 + rect.size.x
+    let y1 = y0 + rect.size.y
+    let r = std.f32.min(std.f32.max(radius, 0.0), std.f32.min(rect.size.x.abs(), rect.size.y.abs()) / 2.0)
+    let k = r * KAPPA
+    let round = r > 0.0
+    let count: u64 = 0
+    move_to(mut out, mut count, point(x0 + r, y0))
+    line_to(mut out, mut count, point(x1 - r, y0))
+    if round { cubic_to(mut out, mut count, point(x1 - r + k, y0), point(x1, y0 + r - k), point(x1, y0 + r)) }
+    line_to(mut out, mut count, point(x1, y1 - r))
+    if round { cubic_to(mut out, mut count, point(x1, y1 - r + k), point(x1 - r + k, y1), point(x1 - r, y1)) }
+    line_to(mut out, mut count, point(x0 + r, y1))
+    if round { cubic_to(mut out, mut count, point(x0 + r - k, y1), point(x0, y1 - r + k), point(x0, y1 - r)) }
+    line_to(mut out, mut count, point(x0, y0 + r))
+    if round { cubic_to(mut out, mut count, point(x0, y0 + r - k), point(x0 + r - k, y0), point(x0 + r, y0)) }
+    close(mut out, mut count)
+    count
+}
+
+/// Four cubic arcs, a move and a close.
+pub fn ellipse(center: Point, radii: Point, mut out: [Segment]) -> u64 {
+    let x = radii.x
+    let y = radii.y
+    let kx = x * KAPPA
+    let ky = y * KAPPA
+    let count: u64 = 0
+    move_to(mut out, mut count, center.plus(point(x, 0.0)))
+    cubic_to(mut out, mut count, center.plus(point(x, ky)), center.plus(point(kx, y)), center.plus(point(0.0, y)))
+    cubic_to(mut out, mut count, center.plus(point(-kx, y)), center.plus(point(-x, ky)), center.plus(point(-x, 0.0)))
+    cubic_to(mut out, mut count, center.plus(point(-x, -ky)), center.plus(point(-kx, -y)), center.plus(point(0.0, -y)))
+    cubic_to(mut out, mut count, center.plus(point(kx, -y)), center.plus(point(x, -ky)), center.plus(point(x, 0.0)))
+    close(mut out, mut count)
+    count
+}
+
+/// The curve through `path`, mapped by `map`. Returns the full segment count
+/// and writes the prefix that fits.
+pub fn outline(path: [Anchor], closed: bool, map: Affine, mut out: [Segment]) -> u64 {
+    let count: u64 = 0
+    if path.len() == 0 { return count }
+    let first = path[0]
+    move_to(mut out, mut count, map.apply(first.position))
+    let previous = first
+    for i in 1..path.len() {
+        curve_to(mut out, mut count, previous, path[i], map)
+        previous = path[i]
+    }
+    if closed {
+        curve_to(mut out, mut count, previous, first, map)
+        close(mut out, mut count)
+    }
+    count
+}
+
+priv fn curve_to(mut out: [Segment], mut count: u64, from: Anchor, to: Anchor, map: Affine) {
+    let c1 = map.apply(from.position.plus(from.handle_out))
+    let c2 = map.apply(to.position.plus(to.handle_in))
+    cubic_to(mut out, mut count, c1, c2, map.apply(to.position))
+}
+
+test "a corner radius stops at half the shorter side and zero draws no curves" {
+    let out: [Segment; 10] = [Segment.Close; 10]
+    let rect = Rect { origin: point(10.0, 20.0), size: point(40.0, 20.0) }
+    assert rounded_rect(rect, 99.0, mut out) == 10
+    let .MoveTo(start) = out[0] else { assert false; return }
+    assert start.x == 20.0 && start.y == 20.0
+    let .CubicTo { to, .. } = out[2] else { assert false; return }
+    assert to.x == 50.0 && to.y == 30.0
+    assert rounded_rect(rect, 0.0, mut out) == 6
+    for i in 1..5u64 { assert out[i] is .LineTo(_) }
+}
+
+test "a closed path curves back to its first anchor and an open one does not" {
+    let a = Anchor { position: ZERO, handle_in: point(-1.0, 0.0), handle_out: point(1.0, 0.0) }
+    let b = Anchor { position: point(4.0, 0.0), handle_in: point(0.0, 2.0), handle_out: point(0.0, -2.0) }
+    let path: [Anchor; 2] = [a, b]
+    let map = Affine { x_axis: point(2.0, 0.0), y_axis: point(0.0, 2.0), origin: point(1.0, 1.0) }
+    let out: [Segment; 4] = [Segment.Close; 4]
+    assert outline(path, true, map, mut out[0..0]) == 4
+    let partial = [Segment.Close; 2]
+    assert outline(path, true, map, mut partial) == 4
+    assert outline(path, false, map, mut out) == 2
+    assert outline(path, true, map, mut out) == 4
+    assert partial[0] == out[0] && partial[1] == out[1]
+    let .CubicTo { c1, c2, to } = out[2] else { assert false; return }
+    assert out[3] is .Close
+    assert c1.x == 9.0 && c1.y == -3.0
+    assert c2.x == -1.0 && c2.y == 1.0
+    assert to.x == 1.0 && to.y == 1.0
+    assert outline(path[0..0], true, map, mut out) == 0
+}

@@ -1,0 +1,41 @@
+namespace foundation.geom
+
+pub fn Quad.box_to_canvas(quad: Quad) -> Affine {
+    let flip = point(if quad.flip_x { -1.0 } else { 1.0 }, if quad.flip_y { -1.0 } else { 1.0 })
+    translation(quad.size.times(-0.5))
+        .then(scaling(flip))
+        .then(rotation(quad.rotation))
+        .then(translation(quad.center))
+}
+
+@derive(Copy)
+@repr(C)
+pub struct Corners {
+    pub points: [Point; 4]
+}
+
+pub fn corners(quad: Quad) -> Corners {
+    let map = quad.box_to_canvas()
+    Corners { points: [
+        map.apply(ZERO),
+        map.apply(point(quad.size.x, 0.0)),
+        map.apply(quad.size),
+        map.apply(point(0.0, quad.size.y)),
+    ] }
+}
+
+test "a mirror precedes the rotation and the inverse brings the pointer back into the box" {
+    let quad = Quad { center: point(180.0, 240.0), size: point(80.0, 50.0), rotation: 90.0, flip_x: true, flip_y: false }
+    let frame = corners(quad)
+    assert frame.points[0].minus(point(205.0, 280.0)).length() < 0.001
+    assert frame.points[1].minus(point(205.0, 200.0)).length() < 0.001
+    let .Some(back) = quad.box_to_canvas().inverse() else { assert false; return }
+    assert back.apply(frame.points[2]).minus(quad.size).length() < 0.001
+    assert back.apply(quad.center).minus(quad.size.times(0.5)).length() < 0.001
+}
+
+test "a collapsed or nonfinite transform does not provide a pointer mapping" {
+    assert scaling(point(0.0, 1.0)).inverse() is .None
+    assert scaling(point(std.f32.EPSILON, 1.0)).inverse() is .None
+    assert scaling(point(std.f32.INFINITY, 1.0)).inverse() is .None
+}

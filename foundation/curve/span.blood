@@ -1,0 +1,105 @@
+namespace foundation.curve
+
+/// One eased segment between two keys, with values in interpolation space.
+@derive(Copy)
+struct Segment {
+    pub bezier: Bezier
+    pub from: f64
+    pub to: f64
+}
+
+@derive(Copy)
+struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+/// Part of a segment in the original segment's coordinates. The controls can
+/// still describe motion when both endpoints have the same y.
+@derive(Copy)
+struct Span {
+    pub start: Point
+    pub c1: Point
+    pub c2: Point
+    pub end: Point
+}
+
+@derive(Copy)
+struct Halves {
+    pub before: Span
+    pub after: Span
+}
+
+fn split_segment(segment: Segment, t: f64) -> Halves {
+    split_span(segment_span(segment), t)
+}
+
+/// CSS easing requires both time controls to lie within their segment.
+fn Halves.bounded(halves: Halves) -> bool {
+    has_bounded_times(halves.before) && has_bounded_times(halves.after)
+}
+
+/// Cuts at parameter 1/2, which orders both control polygons in time, so
+/// further cuts of either half stay valid.
+fn halve_segment(segment: Segment) -> Halves {
+    subdivide(segment_span(segment), 0.5)
+}
+
+/// Cuts at progress `t` through the span's own time range.
+fn split_span(span: Span, t: f64) -> Halves {
+    let width = span.end.x - span.start.x
+    let u = solve_parameter((span.c1.x - span.start.x) / width, (span.c2.x - span.start.x) / width, t)
+    subdivide(span, u)
+}
+
+/// The easing that draws `span` between keys valued `from` and `to`. False
+/// when no finite easing does, as with equal values. Normalizing against the
+/// rounded keys prevents a tiny rounding error in a small value span from
+/// scaling an entire excursion.
+fn fit_span(span: Span, from: f64, to: f64) -> Option<Bezier> {
+    let width = span.end.x - span.start.x
+    let height = to - from
+    if height == 0.0 { return .None }
+    let bezier = Bezier {
+        x1: ((span.c1.x - span.start.x) / width).to_f32()
+        y1: ((span.c1.y - from) / height).to_f32()
+        x2: ((span.c2.x - span.start.x) / width).to_f32()
+        y2: ((span.c2.y - from) / height).to_f32()
+    }
+    if clamp_times(mut bezier) { .Some(bezier) } else { .None }
+}
+
+priv fn segment_span(segment: Segment) -> Span {
+    let from = segment.from
+    let height = segment.to - from
+    Span {
+        start: Point { x: 0.0, y: from }
+        c1: Point { x: segment.bezier.x1.to_f64(), y: from + segment.bezier.y1.to_f64() * height }
+        c2: Point { x: segment.bezier.x2.to_f64(), y: from + segment.bezier.y2.to_f64() * height }
+        end: Point { x: 1.0, y: segment.to }
+    }
+}
+
+/// De Casteljau subdivision.
+priv fn subdivide(span: Span, u: f64) -> Halves {
+    let a = lerp(span.start, span.c1, u)
+    let b = lerp(span.c1, span.c2, u)
+    let c = lerp(span.c2, span.end, u)
+    let d = lerp(a, b, u)
+    let e = lerp(b, c, u)
+    let split = lerp(d, e, u)
+    Halves {
+        before: Span { start: span.start, c1: a, c2: d, end: split }
+        after: Span { start: split, c1: e, c2: c, end: span.end }
+    }
+}
+
+priv fn lerp(a: Point, b: Point, u: f64) -> Point {
+    Point { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }
+}
+
+priv fn has_bounded_times(span: Span) -> bool {
+    let from = span.start.x
+    let to = span.end.x
+    span.c1.x >= from && span.c1.x <= to && span.c2.x >= from && span.c2.x <= to
+}

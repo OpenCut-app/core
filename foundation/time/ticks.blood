@@ -1,0 +1,42 @@
+namespace foundation.time
+
+// Bias into unsigned order. Two timestamps can be more than i64.MAX ticks
+// apart even when the final timestamp or index fits.
+priv const BIAS: u64 = 1u64 << 63
+
+priv fn biased(value: i64) -> u64 {
+    if value < 0 { BIAS - value.unsigned_abs() } else { BIAS + value.to_u64() }
+}
+
+pub fn distance(from: i64, to: i64) -> u64 { biased(to).saturating_sub(biased(from)) }
+
+priv fn shifted(start: i64, negative: bool, amount: std.u64.Wide) -> i64 {
+    if amount.hi != 0 { return if negative { std.i64.MIN } else { std.i64.MAX } }
+    let ordinal = biased(start)
+    let target = if negative { ordinal.saturating_sub(amount.lo) } else { ordinal.saturating_add(amount.lo) }
+    if target < BIAS { std.i64.MIN + target.to_i64() } else { (target - BIAS).to_i64() }
+}
+
+/// Count ticks from an origin, saturating only the final timestamp.
+pub fn ticks(at: Fraction, rate: Fraction, rounding: Rounding, origin: i64) -> i64 {
+    shifted(origin, at.n < 0, index(at, rate, rounding))
+}
+
+/// Scale a signed tick difference without first narrowing it to i64.
+pub fn rescale_ticks(ticks: i64, origin: i64, numerator: u64, denominator: u64, rounding: Rounding) -> i64 {
+    assert denominator > 0
+    let negative = ticks < origin
+    let a = biased(ticks)
+    let b = biased(origin)
+    let delta = if negative { b - a } else { a - b }
+    let product = std.u64.mul_wide(delta, numerator)
+    shifted(0, negative, rounded_ratio(product, word(denominator), negative, rounding))
+}
+
+test "tick distances and scaled differences can span the whole signed range" {
+    assert distance(std.i64.MIN, std.i64.MAX) == std.u64.MAX
+    assert distance(std.i64.MAX, std.i64.MIN) == 0
+    assert rescale_ticks(std.i64.MIN, std.i64.MAX, 1, 2, .Floor) == std.i64.MIN
+    assert rescale_ticks(std.i64.MIN, std.i64.MAX, 1, 2, .Nearest) == std.i64.MIN + 1
+    assert rescale_ticks(std.i64.MAX, std.i64.MIN, 1, 2, .Ceil) == std.i64.MAX
+}

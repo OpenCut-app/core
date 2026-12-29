@@ -1,0 +1,18 @@
+namespace foundation.color
+
+pub fn decode(encoded: f32) -> f32 {
+    if encoded <= 0.04045 { encoded / 12.92 }
+    else { std.f32.pow((encoded + 0.055) / 1.055, 2.4) }
+}
+
+pub fn encode(linear: f32) -> f32 {
+    if linear <= 0.0031308 { linear * 12.92 }
+    else { 1.055 * std.f32.pow(linear, 1.0 / 2.4) - 0.055 }
+}
+
+test "every sRGB byte survives a round trip through linear light" {
+    for i in 0..256u32 {
+        let encoded = i.to_f32() / 255.0
+        assert byte(encode(decode(encoded))) == i.to_u8()
+    }
+}

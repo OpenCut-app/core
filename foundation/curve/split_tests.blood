@@ -1,0 +1,69 @@
+namespace foundation.curve
+
+priv fn assert_cut(original: Vec<Key>, boundary: foundation.time.Fraction) fails { foundation.time.Overflow } {
+    let left = original.clone()
+    let right = cut(mut left, boundary, .Linear)?
+    let at_cut = evaluate(original, boundary, .Linear)
+    assert evaluate(left, foundation.time.ONE, .Linear) == at_cut
+    assert evaluate(right, foundation.time.ZERO, .Linear) == at_cut
+    for step in 0..257i64 {
+        let at = foundation.time.fraction(step, 256)
+        let actual = if foundation.time.compare(at, boundary) <= 0 {
+            evaluate(left, at, .Linear)
+        } else {
+            evaluate(right, foundation.time.subtract(at, boundary), .Linear)
+        }
+        assert (actual - evaluate(original, at, .Linear)).abs() < 0.0001
+    }
+}
+
+test "cutting before, on and after a key preserves both local curves and holds the new end" {
+    let original: Vec<Key> = [
+        Key { time: foundation.time.fraction(1, 8), value: 0.0, easing: .Bezier(Bezier { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1.0 }) },
+        Key { time: foundation.time.fraction(5, 8), value: 40.0, easing: .Hold },
+        Key { time: foundation.time.fraction(3, 4), value: 10.0, easing: .Linear },
+        Key { time: foundation.time.fraction(7, 8), value: 30.0, easing: .Hold },
+    ]
+    for tick in [0i64, 2, 4, 10, 11, 13, 14, 15] {
+        assert_cut(original, foundation.time.fraction(tick, 16))?
+    }
+}
+
+test "a cut through a steep turn or a return to the same value preserves the excursion" {
+    let cases = [
+        (16i64, Bezier { x1: 0.5, y1: 1.0, x2: 0.5, y2: 4.0 / 3.0 }),
+        (14i64, Bezier { x1: 1.0, y1: 1.5, x2: 0.0, y2: 2.5 }),
+        (8i64, Bezier { x1: 1.0, y1: 0.0, x2: 0.0, y2: 1.0 }),
+    ]
+    for (tick, easing) in cases {
+        assert_cut([
+            Key { time: foundation.time.ZERO, value: 0.0, easing: .Bezier(easing) },
+            Key { time: foundation.time.ONE, value: 1.0, easing: .Linear },
+        ], foundation.time.fraction(tick, 32))?
+    }
+    assert_cut([
+        Key { time: foundation.time.ZERO, value: 0.3, easing: .Bezier(Bezier { x1: 0.0, y1: 2.5, x2: 0.00001, y2: -0.5 }) },
+        Key { time: foundation.time.ONE, value: 0.7, easing: .Linear },
+    ], foundation.time.fraction(1, 64))?
+}
+
+priv fn ntsc(frame: i64) -> foundation.time.Fraction {
+    foundation.time.fraction(frame * 1001, 30000)
+}
+
+test "retiming a long fractional-frame cut keeps a steep change on its frame and reverses exactly" {
+    let original: Vec<Key> = [
+        Key { time: ntsc(0), value: 0.3, easing: .Bezier(Bezier { x1: 0.99999, y1: -1.5, x2: 0.00001, y2: 2.5 }) },
+        Key { time: ntsc(101111), value: 0.7, easing: .Linear },
+    ]
+    let left = original.clone()
+    let right = cut(mut left, ntsc(1001), .Linear)?
+    let before = right.clone()
+    retime(mut right.view_of_mut(), foundation.time.fraction(10, 17))?
+    for sample in [1100i64, 50555, 50556, 60000, 101111] {
+        let local = foundation.time.fraction((sample - 1001) * 1001, 51000)
+        assert (evaluate(original, ntsc(sample), .Linear) - evaluate(right, local, .Linear)).abs() < 0.0001
+    }
+    retime(mut right.view_of_mut(), foundation.time.fraction(17, 10))?
+    assert right == before
+}

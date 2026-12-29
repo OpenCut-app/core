@@ -1,0 +1,102 @@
+namespace foundation.curve
+
+@derive(Copy, Eq)
+pub enum Space {
+    Linear
+    Srgb
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+@repr(C, u32)
+pub enum Easing {
+    Hold
+    Linear
+    Bezier { @std.Json(flatten: true) value: Bezier }
+}
+
+@derive(Copy, Eq, std.Json)
+@repr(C)
+pub struct Key {
+    pub time: foundation.time.Fraction
+    pub value: f32
+    pub easing: Easing
+}
+
+fn Space.decode(space: Space, value: f32) -> f64 {
+    match space {
+        .Linear => value.to_f64()
+        .Srgb => foundation.color.decode(value).to_f64()
+    }
+}
+
+fn Space.encode(space: Space, value: f64) -> f32 {
+    match space {
+        .Linear => value.to_f32()
+        .Srgb => foundation.color.encode(value.to_f32())
+    }
+}
+
+/// First key on or after the given time.
+pub fn lower_bound(keys: [Key], at: foundation.time.Fraction) -> u64 {
+    let lo: u64 = 0
+    let hi = keys.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if foundation.time.compare(keys[mid].time, at) < 0 { lo = mid + 1 }
+        else { hi = mid }
+    }
+    lo
+}
+
+pub fn sorted(keys: [Key]) -> bool {
+    for i in 1..keys.len() {
+        if foundation.time.compare(keys[i - 1].time, keys[i].time) >= 0 { return false }
+    }
+    true
+}
+
+pub fn retime(mut keys: [Key], factor: foundation.time.Fraction) fails { foundation.time.Overflow } {
+    assert factor.n > 0
+    for i in 0..keys.len() {
+        keys[i].time = foundation.time.checked(foundation.time.multiply(keys[i].time, factor))?
+    }
+}
+
+/// A channel with at least one key holds its endpoints outside their span.
+pub fn evaluate(keys: [Key], at: foundation.time.Fraction, space: Space) -> f32 {
+    match locate(keys, at) {
+        .Value(value) => value
+        .Between(right) => interpolate(keys[right - 1], keys[right], at, space)
+    }
+}
+
+enum Location { Value(f32), Between(u64) }
+
+fn locate(keys: [Key], at: foundation.time.Fraction) -> Location {
+    if foundation.time.compare(at, keys[0].time) <= 0 { return .Value(keys[0].value) }
+    let last = keys.len() - 1
+    if foundation.time.compare(at, keys[last].time) >= 0 { return .Value(keys[last].value) }
+    let right = lower_bound(keys, at)
+    if keys[right].time == at { .Value(keys[right].value) } else { .Between(right) }
+}
+
+fn amount(start: Key, end: Key, at: foundation.time.Fraction) -> f64 {
+    match start.easing {
+        .Hold => 0.0
+        .Linear => foundation.time.proportion(start.time, end.time, at)
+        .Bezier(points) => progress(points, foundation.time.proportion(start.time, end.time, at))
+    }
+}
+
+fn interpolate(start: Key, end: Key, at: foundation.time.Fraction, space: Space) -> f32 {
+    if start.value == end.value { return start.value }
+    blend(start.value, end.value, amount(start, end, at), space)
+}
+
+fn blend(start: f32, end: f32, t: f64, space: Space) -> f32 {
+    if t == 0.0 || start == end { return start }
+    if t == 1.0 { return end }
+    let a = space.decode(start)
+    space.encode(a + (space.decode(end) - a) * t)
+}

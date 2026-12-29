@@ -1,0 +1,67 @@
+namespace foundation.whitespace
+
+/// JavaScript trim includes U+FEFF and excludes U+0085 compared with Unicode White_Space.
+@derive(Copy, Eq)
+pub enum Rule { Unicode, JavaScript }
+
+priv fn is_wide_space(a: u8, b: u8, c: u8) -> bool {
+    if a == 0xE2 {
+        b == 0x80 && (c >= 0x80 && c <= 0x8A || c == 0xA8 || c == 0xA9 || c == 0xAF) || b == 0x81 && c == 0x9F
+    } else {
+        a == 0xE1 && b == 0x9A && c == 0x80 || a == 0xE3 && b == 0x80 && c == 0x80
+    }
+}
+
+/// The byte length of a whitespace character at `at`, or zero.
+pub fn byte_width(input: [u8], at: u64, end: u64, rule: Rule) -> u64 {
+    let a = input[at]
+    if a < 0x80 {
+        if a == ' ' || a >= '\t' && a <= '\r' { 1 } else { 0 }
+    } else if a == 0xC2 && end - at >= 2 {
+        if input[at + 1] == 0xA0 || rule == Rule.Unicode && input[at + 1] == 0x85 { 2 } else { 0 }
+    } else if end - at >= 3 {
+        let b = input[at + 1]
+        let c = input[at + 2]
+        let bom = a == 0xEF && b == 0xBB && c == 0xBF
+        if is_wide_space(a, b, c) || rule == Rule.JavaScript && bom { 3 } else { 0 }
+    } else {
+        0
+    }
+}
+
+priv fn space_before(input: [u8], start: u64, end: u64, rule: Rule) -> u64 {
+    if input[end - 1] < 0x80 { return byte_width(input, end - 1, end, rule) }
+    if end - start >= 2 && byte_width(input, end - 2, end, rule) == 2 { return 2 }
+    if end - start >= 3 && byte_width(input, end - 3, end, rule) == 3 { return 3 }
+    0
+}
+
+pub fn trim_start(input: [u8], from: u64, end: u64, rule: Rule) -> u64 {
+    let start = from
+    while start < end {
+        let width = byte_width(input, start, end, rule)
+        if width == 0 { break }
+        start += width
+    }
+    start
+}
+
+/// Preserve offsets into the original UTF-8 input.
+pub fn trim(input: [u8], from: u64, to: u64, rule: Rule) -> (u64, u64) {
+    let start = trim_start(input, from, to, rule)
+    let end = to
+    while start < end {
+        let width = space_before(input, start, end, rule)
+        if width == 0 { break }
+        end -= width
+    }
+    (start, end)
+}
+
+test "Unicode trimming keeps byte order marks and respects the selected byte range" {
+    let text: [u8; 9] = ['a', 0xC2, 0x85, 0xEF, 0xBB, 0xBF, 0xC2, 0x85, 'b']
+    let (start, end) = trim(text, 1, 8, .Unicode)
+    assert start == 3 && end == 6
+    let (first, last) = trim(text, 2, 7, .Unicode)
+    assert first == 2 && last == 7
+}

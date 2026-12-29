@@ -1,0 +1,30 @@
+namespace foundation.time
+
+@derive(std.Json)
+struct Ratio {
+    n: i64
+    d: u64
+}
+
+impl std.Json for Fraction {
+    fn absent() -> Self fails { std.json.Bad } {
+        fail std.json.Bad { at: 0, expected: "time", found: .Missing }
+    }
+
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        std.Json.to_json(Ratio { n: x.n, d: x.d }, mut out, mut at)
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> Self fails { std.json.Bad } {
+        std.Json.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Self fails { std.json.Bad } {
+        let start = at
+        let ratio: Ratio = std.Json.from_json_at(bytes, mut at, depth)?
+        if ratio.d == 0 {
+            fail std.json.Bad { at: start, field: .Some("d"), expected: "positive denominator", found: .Number }
+        }
+        fraction(ratio.n, ratio.d)
+    }
+}

@@ -1,0 +1,52 @@
+namespace foundation.curve
+
+/// Pick the closest continued-fraction convergent that leaves all key
+/// distances representable on both sides of the cut.
+fn interior_time(
+    start: foundation.time.Fraction,
+    end: foundation.time.Fraction,
+    cut: foundation.time.Fraction,
+    fraction: f64,
+) -> foundation.time.Fraction {
+    let duration = foundation.time.subtract(end, start)
+    let best = foundation.time.Fraction { n: 0, d: 0 }
+    if duration.d == 0 { return best }
+    let a: i64 = 9_007_199_254_740_992
+    let b = (fraction * a.to_f64()).round().to_i64()
+    let previous_n: i64 = 1
+    let previous_d: i64 = 0
+    let n: i64 = 0
+    let d: i64 = 1
+    while b > 0 {
+        let q = a / b
+        let rest = a % b
+        a = b
+        b = rest
+        let next_n = previous_n + q * n
+        let next_d = previous_d + q * d
+        previous_n = n
+        previous_d = d
+        n = next_n
+        d = next_d
+        if n == d { continue }
+        let offset = foundation.time.multiply(duration, foundation.time.Fraction { n: n, d: d.to_u64() })
+        if offset.d == 0 { break }
+        let key = foundation.time.add(start, offset)
+        if key.d == 0 || foundation.time.subtract(key, cut).d == 0 || foundation.time.subtract(end, key).d == 0 {
+            break
+        }
+        best = key
+        if (n.to_f64() / d.to_f64() - fraction).abs() <= TIME_EPSILON { break }
+    }
+    best
+}
+
+test "subdivision introduces an interior time only when both sides can represent it" {
+    let start = foundation.time.ZERO
+    let end = foundation.time.ONE
+    let cut = foundation.time.Fraction { n: 1, d: 2 }
+    assert interior_time(start, end, cut, 0.0).d == 0
+    assert interior_time(start, end, cut, 1.0 / 3.0) == foundation.time.Fraction { n: 1, d: 3 }
+    let smallest = foundation.time.Fraction { n: 1, d: std.u64.MAX }
+    assert interior_time(start, smallest, start, 0.5).d == 0
+}

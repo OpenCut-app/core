@@ -1,0 +1,45 @@
+namespace foundation.time
+
+test "reducing the frame boundary can bring a 126-bit index back into range" {
+    let high = Fraction { n: std.i64.MAX, d: 1 }
+    assert frame_start(high, high, .Nearest) == high
+    assert frame_index(high, high, .Floor).d == 0
+}
+
+test "a wall-second label round trips the actual first frame at NTSC rate" {
+    let rate = Fraction { n: 30000, d: 1001 }
+    let at = parse_timecode(b"00:00:33:00", rate)
+    assert at == Fraction { n: 33033, d: 1000 }
+    let text: [u8; 64] = [0; 64]
+    let length = format_timecode(at, rate, mut text)
+    assert length == 11
+    assert (std.bytes.to_str(text[0..length]) ?? "") == "00:00:33:00"
+}
+
+test "intervals meeting at a rational boundary form a single span" {
+    let half = Fraction { n: 1, d: 2 }
+    let spans = [Interval { start: half, end: ONE }, Interval { start: ZERO, end: half }]
+    let count = merge_intervals(mut spans)
+    assert count == 1
+    assert spans[0].start == ZERO
+    assert spans[0].end == ONE
+}
+
+test "a span starts at the first frame inside it on both sides of zero" {
+    assert frame_index(Fraction { n: 1, d: 3 }, Fraction { n: 10, d: 1 }, .Ceil).n == 4
+    assert frame_index(Fraction { n: -1, d: 3 }, Fraction { n: 10, d: 1 }, .Ceil).n == -3
+    assert frame_index(Fraction { n: 1, d: 2 }, Fraction { n: 48000, d: 1 }, .Ceil).n == 24000
+    assert frame_index(Fraction { n: 0, d: 1 }, Fraction { n: 48000, d: 1 }, .Ceil).n == 0
+}
+
+test "frame positions are exact when the product exceeds 64 bits" {
+    assert frame_index(Fraction { n: std.i64.MAX, d: 48000 }, Fraction { n: 48000, d: 1 }, .Ceil).n == std.i64.MAX
+    assert frame_index(Fraction { n: std.i64.MIN, d: 48000 }, Fraction { n: 48000, d: 1 }, .Ceil).n == std.i64.MIN
+    assert frame_index(Fraction { n: std.i64.MAX, d: std.u64.MAX }, Fraction { n: 48000, d: 1 }, .Ceil).n == 24000
+    assert frame_index(Fraction { n: std.i64.MAX, d: 1 }, Fraction { n: 7, d: 7 }, .Floor).n == std.i64.MAX
+}
+
+test "a fractional rate feeds whole source frames without drift" {
+    assert frame_index(Fraction { n: 1024, d: 1 }, Fraction { n: 3, d: 7 }, .Floor).n == 438
+    assert frame_index(Fraction { n: 7168, d: 1 }, Fraction { n: 3, d: 7 }, .Floor).n == 3072
+}

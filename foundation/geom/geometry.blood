@@ -1,0 +1,124 @@
+namespace foundation.geom
+
+@derive(Copy, Eq, std.Json)
+@repr(C)
+pub struct Point {
+    pub x: f32
+    pub y: f32
+}
+
+/// `p` maps to `x_axis * p.x + y_axis * p.y + origin`.
+@derive(Copy)
+@repr(C)
+pub struct Affine {
+    pub x_axis: Point
+    pub y_axis: Point
+    pub origin: Point
+}
+
+@derive(Copy, std.Json)
+@repr(C)
+pub struct Rect {
+    pub origin: Point
+    pub size: Point
+}
+
+/// A content box in canvas pixels, mirrored along its own axes and then
+/// rotated clockwise about its centre.
+@derive(Copy)
+@repr(C)
+pub struct Quad {
+    pub center: Point
+    pub size: Point
+    pub rotation: f32
+    pub flip_x: bool
+    pub flip_y: bool
+}
+
+pub const ZERO: Point = Point { x: 0.0, y: 0.0 }
+const RADIANS_PER_DEGREE: f32 = 0.017_453_292
+
+pub fn point(x: f32, y: f32) -> Point { Point { x: x, y: y } }
+
+@inline
+pub fn Point.plus(a: Point, b: Point) -> Point { point(a.x + b.x, a.y + b.y) }
+
+@inline
+pub fn Point.minus(a: Point, b: Point) -> Point { point(a.x - b.x, a.y - b.y) }
+
+@inline
+pub fn Point.times(a: Point, factor: f32) -> Point { point(a.x * factor, a.y * factor) }
+
+@inline
+pub fn Point.scale(a: Point, by: Point) -> Point { point(a.x * by.x, a.y * by.y) }
+
+pub fn Point.unscale(a: Point, by: Point) -> Point { point(a.x / by.x, a.y / by.y) }
+
+pub fn Point.dot(a: Point, b: Point) -> f32 { a.x * b.x + a.y * b.y }
+
+pub fn Point.abs(a: Point) -> Point { point(a.x.abs(), a.y.abs()) }
+
+pub fn Point.length(a: Point) -> f32 { std.f32.hypot(a.x, a.y) }
+
+pub fn Point.same(a: Point, b: Point) -> bool { a.x == b.x && a.y == b.y }
+
+pub fn Point.turned(a: Point, axis: Point) -> Point {
+    point(a.x * axis.x - a.y * axis.y, a.x * axis.y + a.y * axis.x)
+}
+
+pub fn Point.unturned(a: Point, axis: Point) -> Point {
+    point(a.x * axis.x + a.y * axis.y, a.y * axis.x - a.x * axis.y)
+}
+
+pub fn Point.rotated(a: Point, degrees: f32) -> Point {
+    a.turned(rotation(degrees).x_axis)
+}
+
+@inline
+pub fn Affine.turn(map: Affine, vector: Point) -> Point {
+    map.x_axis.times(vector.x).plus(map.y_axis.times(vector.y))
+}
+
+@inline
+pub fn Affine.apply(map: Affine, at: Point) -> Point { map.turn(at).plus(map.origin) }
+
+pub fn translation(offset: Point) -> Affine {
+    Affine { x_axis: point(1.0, 0.0), y_axis: point(0.0, 1.0), origin: offset }
+}
+
+pub fn scaling(factor: Point) -> Affine {
+    Affine { x_axis: point(factor.x, 0.0), y_axis: point(0.0, factor.y), origin: ZERO }
+}
+
+/// Clockwise on a y-down canvas.
+pub fn rotation(degrees: f32) -> Affine {
+    let pair = std.f64.sin_cos((degrees * RADIANS_PER_DEGREE).to_f64())
+    let sin = pair.0.to_f32()
+    let cos = pair.1.to_f32()
+    Affine { x_axis: point(cos, sin), y_axis: point(-sin, cos), origin: ZERO }
+}
+
+pub fn Affine.then(map: Affine, outer: Affine) -> Affine {
+    Affine {
+        x_axis: outer.apply(map.x_axis).minus(outer.origin)
+        y_axis: outer.apply(map.y_axis).minus(outer.origin)
+        origin: outer.apply(map.origin)
+    }
+}
+
+pub fn Affine.inverse(map: Affine) -> Option<Affine> {
+    let det = map.x_axis.x * map.y_axis.y - map.y_axis.x * map.x_axis.y
+    if det.abs() < std.f32.EPSILON * 16.0 || !det.is_finite() { return .None }
+    let x_axis = point(map.y_axis.y / det, -map.x_axis.y / det)
+    let y_axis = point(-map.y_axis.x / det, map.x_axis.x / det)
+    let origin = x_axis.times(map.origin.x).plus(y_axis.times(map.origin.y)).times(-1.0)
+    .Some(Affine { x_axis, y_axis, origin })
+}
+
+pub fn union(a: Rect, b: Rect) -> Rect {
+    let min = point(a.origin.x.min(b.origin.x), a.origin.y.min(b.origin.y))
+    let far = a.origin.plus(a.size)
+    let other = b.origin.plus(b.size)
+    let max = point(far.x.max(other.x), far.y.max(other.y))
+    Rect { origin: min, size: max.minus(min) }
+}

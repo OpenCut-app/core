@@ -1,0 +1,67 @@
+namespace foundation.time
+
+@derive(Copy)
+struct Distance {
+    high: u64
+    middle: u64
+    low: u64
+}
+
+// The common denominator for three times can be 192 bits. The distances
+// used in comparisons and ratios never have to fit in a stored Fraction.
+fn distance_units(a: Fraction, b: Fraction, third: Fraction) -> Distance {
+    let x = std.u64.mul_wide(a.n.unsigned_abs(), b.d)
+    let y = std.u64.mul_wide(b.n.unsigned_abs(), a.d)
+    let gap = if (a.n < 0) != (b.n < 0) { plus(x, y) }
+        else if less(x, y) { minus(y, x) }
+        else { minus(x, y) }
+    let low = std.u64.mul_wide(gap.lo, third.d)
+    let high = std.u64.mul_wide(gap.hi, third.d)
+    let (middle, carry) = high.lo.carrying_add(low.hi, false)
+    Distance { high: high.hi + (if carry { 1 } else { 0 }), middle, low: low.lo }
+}
+
+pub fn nearer_end(start: Fraction, end: Fraction, at: Fraction) -> bool {
+    if compare(at, start) <= 0 { return false }
+    if compare(at, end) >= 0 { return true }
+    let left = distance_units(start, at, end)
+    let right = distance_units(end, at, start)
+    if left.high != right.high { return left.high > right.high }
+    if left.middle != right.middle { return left.middle > right.middle }
+    left.low > right.low
+}
+
+// Preserve the first 64 bits and a sticky bit for round-to-even conversion.
+fn significant(top: u64, next: u64, sticky: bool) -> f64 {
+    let shift = top.leading_zeros()
+    let bits = top << shift
+    if shift != 0 { bits |= next >> (64 - shift) }
+    if sticky || next & std.u64.mask_below(64 - shift) != 0 { bits |= 1 }
+    bits.to_f64() / (1u64 << shift).to_f64()
+}
+
+fn Distance.as_float(x: Distance) -> f64 {
+    let word = 18446744073709551616.0f64
+    if x.high != 0 { return significant(x.high, x.middle, x.low != 0) * word * word }
+    if x.middle != 0 { return significant(x.middle, x.low, false) * word }
+    x.low.to_f64()
+}
+
+/// Dimensionless distance between two times, with exact integer differences.
+pub fn proportion(start: Fraction, end: Fraction, at: Fraction) -> f64 {
+    assert compare(start, end) < 0
+    let part = distance_units(start, at, end)
+    let whole = distance_units(start, end, at)
+    let t = part.as_float() / whole.as_float()
+    if compare(at, start) < 0 { -t } else { t }
+}
+
+test "progress preserves tiny differences between large times and spans wider than a time" {
+    let high = Fraction { n: std.i64.MAX, d: 1 }
+    let low = Fraction { n: std.i64.MIN, d: 1 }
+    assert proportion(subtract(high, fraction(3, 1)), high, subtract(high, ONE)) == 2.0 / 3.0
+    assert proportion(low, high, ZERO) == 0.5
+    assert proportion(ZERO, fraction(1, 3), fraction(1, 1u64 << 63)) == 3.0 / (1u64 << 63).to_f64()
+    assert nearer_end(low, high, ZERO)
+    assert !nearer_end(low, high, fraction(-1, 2))
+}

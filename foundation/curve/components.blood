@@ -1,0 +1,57 @@
+namespace foundation.curve
+
+/// Channels keyed together share a timing calculation, even in different color spaces.
+@derive(Copy)
+struct Phase {
+    right: u64
+    start: Key
+    end: foundation.time.Fraction
+    t: f64
+}
+
+priv fn matches(phase: Phase, keys: [Key]) -> bool {
+    if phase.right >= keys.len() || keys[phase.right].time != phase.end { return false }
+    let key = keys[phase.right - 1]
+    key.time == phase.start.time && key.easing == phase.start.easing
+}
+
+priv fn component_at(keys: [Key], base: f32, at: foundation.time.Fraction, space: Space, mut phase: Option<Phase>) -> f32 {
+    if keys.len() == 0 { return base }
+    if phase is .Some(previous) {
+        if matches(previous, keys) {
+            let i = previous.right
+            return blend(keys[i - 1].value, keys[i].value, previous.t, space)
+        }
+    }
+    let right = match locate(keys, at) {
+        .Value(value) => return value
+        .Between(index) => index
+    }
+    let end = keys[right]
+    let start = keys[right - 1]
+    let t = amount(start, end, at)
+    phase = .Some(Phase { right: right, start: start, end: end.time, t: t })
+    blend(start.value, end.value, t, space)
+}
+
+/// RGB keys store sRGB values. Opacity is already linear.
+pub fn color_channel_space(channel: u64) -> Space {
+    if channel < 3 { .Srgb } else { .Linear }
+}
+
+pub fn sample_color(base: foundation.color.Rgba, at: foundation.time.Fraction, red: [Key],
+    green: [Key], blue: [Key], alpha: [Key]) -> foundation.color.Rgba {
+    let phase: Option<Phase> = .None
+    let r = component_at(red, base.r, at, color_channel_space(0), mut phase)
+    let g = component_at(green, base.g, at, color_channel_space(1), mut phase)
+    let b = component_at(blue, base.b, at, color_channel_space(2), mut phase)
+    let a = component_at(alpha, base.a, at, color_channel_space(3), mut phase)
+    foundation.color.Rgba { r: r, g: g, b: b, a: a }
+}
+
+pub fn sample_pair(base: foundation.geom.Point, at: foundation.time.Fraction, horizontal: [Key], vertical: [Key]) -> foundation.geom.Point {
+    let phase: Option<Phase> = .None
+    let x = component_at(horizontal, base.x, at, .Linear, mut phase)
+    let y = component_at(vertical, base.y, at, .Linear, mut phase)
+    foundation.geom.point(x, y)
+}

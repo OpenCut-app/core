@@ -1,0 +1,90 @@
+namespace foundation.time
+
+@repr(u32)
+@derive(Copy, Eq)
+pub enum Rounding {
+    Floor
+    Ceil
+    Nearest
+}
+
+// Frame indexes can be wider than either time or rate. Work in magnitudes
+// until the boundary is reduced, including for times before the origin.
+priv fn index(at: Fraction, rate: Fraction, rounding: Rounding) -> std.u64.Wide {
+    assert rate.n > 0
+    let n = std.u64.mul_wide(at.n.unsigned_abs(), rate.n.to_u64())
+    let d = std.u64.mul_wide(at.d, rate.d)
+    rounded_ratio(n, d, at.n < 0, rounding)
+}
+
+priv fn rounded_ratio(n: std.u64.Wide, d: std.u64.Wide, negative: bool, rounding: Rounding) -> std.u64.Wide {
+    let (whole, rem) = divide(n, d)
+    if is_zero(rem) { return whole }
+    let increase = match rounding {
+        .Floor => negative
+        .Ceil => !negative
+        .Nearest => {
+            let other = minus(d, rem)
+            if negative { less(other, rem) } else { !less(rem, other) }
+        }
+    }
+    if increase { plus(whole, word(1)) } else { whole }
+}
+
+priv fn boundary(frame: std.u64.Wide, negative: bool, rate: Fraction) -> Fraction {
+    assert rate.n > 0
+    let d = rate.n.to_u64()
+    let factor = gcd(d, div_rem(frame, d).1)
+    let n = div_rem(frame, factor).0
+    if n.hi != 0 { return INVALID }
+    let scaled = n.lo.checked_mul(rate.d) ?? return INVALID
+    signed(negative, scaled, d / factor)
+}
+
+pub fn from_frame(frame: i64, rate: Fraction) -> Fraction {
+    boundary(word(frame.unsigned_abs()), frame < 0, rate)
+}
+
+pub fn frame_index(at: Fraction, rate: Fraction, rounding: Rounding) -> Fraction {
+    let frame = index(at, rate, rounding)
+    if frame.hi != 0 { return INVALID }
+    signed(at.n < 0, frame.lo, 1)
+}
+
+pub fn frame_start(at: Fraction, rate: Fraction, rounding: Rounding) -> Fraction {
+    let frame = index(at, rate, rounding)
+    boundary(frame, at.n < 0, rate)
+}
+
+priv fn bounded(frame: std.u64.Wide, duration: Fraction, rate: Fraction) -> Fraction {
+    if is_zero(frame) { return ZERO }
+    if !less(frame, index(duration, rate, .Ceil)) { return duration }
+    boundary(frame, false, rate)
+}
+
+pub fn seek(at: Fraction, duration: Fraction, rate: Fraction) -> Fraction {
+    if at.n <= 0 || duration.n <= 0 { return ZERO }
+    if compare(at, duration) >= 0 { return duration }
+    bounded(index(at, rate, .Nearest), duration, rate)
+}
+
+pub fn step(at: Fraction, delta: i64, duration: Fraction, rate: Fraction) -> Fraction {
+    if duration.n <= 0 { return ZERO }
+    let clamped = if at.n <= 0 { ZERO } else if compare(at, duration) > 0 { duration } else { at }
+    if delta == 0 { return clamped }
+    let distance = word(delta.unsigned_abs())
+    if delta < 0 {
+        let start = index(clamped, rate, .Ceil)
+        if !less(distance, start) { return ZERO }
+        boundary(minus(start, distance), false, rate)
+    } else {
+        bounded(plus(index(clamped, rate, .Floor), distance), duration, rate)
+    }
+}
+
+pub fn preview(at: Fraction, duration: Fraction, rate: Fraction) -> Fraction {
+    if at.n <= 0 || duration.n <= 0 { return ZERO }
+    let end = index(duration, rate, .Ceil)
+    if less(index(at, rate, .Ceil), end) { return at }
+    boundary(minus(end, word(1)), false, rate)
+}

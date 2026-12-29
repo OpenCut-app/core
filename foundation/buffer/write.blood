@@ -1,0 +1,16 @@
+namespace foundation.buffer
+
+/// Return the required slot count. A short buffer is left untouched for a retry.
+pub fn write<T: std.Copy>(mut out: [T], values: [T]) -> u64 {
+    if values.len() <= out.len() { let _ = std.slice.copy_from(mut out, values) }
+    values.len()
+}
+
+test "a short write reports the full length and a retry leaves the tail alone" {
+    let out = [42u32; 3]
+    let values = [3u32, 5]
+    assert write(mut out[0..1], values) == 2
+    assert out[0] == 42
+    assert write(mut out, values) == 2
+    assert out[0] == 3 && out[1] == 5 && out[2] == 42
+}

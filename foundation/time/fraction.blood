@@ -1,0 +1,121 @@
+namespace foundation.time
+
+/// Canonical signed seconds. A zero denominator reports an unrepresentable result.
+@derive(Copy, Eq, Hash)
+@repr(C)
+pub struct Fraction {
+    pub n: i64
+    pub d: u64
+}
+
+pub const ZERO: Fraction = Fraction { n: 0, d: 1 }
+pub const ONE: Fraction = Fraction { n: 1, d: 1 }
+pub const INVALID: Fraction = Fraction { n: 0, d: 0 }
+
+pub struct Overflow {}
+
+pub fn checked(value: Fraction) -> Fraction fails { Overflow } {
+    if value.d == 0 { fail Overflow {} }
+    value
+}
+
+priv fn signed(negative: bool, n: u64, d: u64) -> Fraction {
+    if negative && n == 1u64 << 63 { return Fraction { n: std.i64.MIN, d: d } }
+    if n > std.i64.MAX.to_u64() { return INVALID }
+    Fraction { n: if negative { -n.to_i64() } else { n.to_i64() }, d: d }
+}
+
+priv fn normalized(negative: bool, n: u64, d: u64) -> Fraction {
+    if d == 0 { return INVALID }
+    if n == 0 { return ZERO }
+    let factor = gcd(n, d)
+    signed(negative, n / factor, d / factor)
+}
+
+priv fn reduced(negative: bool, n: std.u64.Wide, d: std.u64.Wide) -> Fraction {
+    if n.hi == 0 && d.hi == 0 { return normalized(negative, n.lo, d.lo) }
+    if is_zero(n) { return ZERO }
+    let a = n
+    let b = d
+    while b.hi != 0 {
+        let r = divide(a, b).1
+        a = b
+        b = r
+    }
+    let factor = if b.lo == 0 { a } else {
+        word(gcd(b.lo, div_rem(a, b.lo).1))
+    }
+    let p = divide(n, factor).0
+    let q = divide(d, factor).0
+    if p.hi != 0 || q.hi != 0 { return INVALID }
+    signed(negative, p.lo, q.lo)
+}
+
+pub fn fraction(n: i64, d: u64) -> Fraction {
+    normalized(n < 0, n.unsigned_abs(), d)
+}
+
+// A negative n becomes n + 2^64 when read as unsigned. Its product
+// therefore has one extra d in the high word.
+priv fn cross(n: i64, d: u64) -> (i64, u64) {
+    let product = std.u64.mul_wide(n.cast_unsigned(), d)
+    let hi = if n < 0 { product.hi.wrapping_sub(d) } else { product.hi }
+    (hi.cast_signed(), product.lo)
+}
+
+pub fn compare(a: Fraction, b: Fraction) -> i32 {
+    let (ah, al) = cross(a.n, b.d)
+    let (bh, bl) = cross(b.n, a.d)
+    if ah < bh { return -1 }
+    if ah > bh { return 1 }
+    if al < bl { return -1 }
+    if al > bl { return 1 }
+    0
+}
+
+test "ordering is exact even at the signed numerator and unsigned denominator limits" {
+    let low = fraction(std.i64.MIN, std.u64.MAX)
+    let high = fraction(std.i64.MAX, std.u64.MAX)
+    assert compare(low, fraction(-1, 2)) < 0
+    assert compare(high, fraction(1, 2)) < 0
+    assert compare(high, low) > 0
+    assert compare(low, fraction(std.i64.MIN, 1)) > 0
+    assert compare(low, low) == 0
+}
+
+priv fn combine(a: Fraction, b: Fraction, subtract: bool) -> Fraction {
+    if b == ZERO { return a }
+    if !subtract && a == ZERO { return b }
+    if subtract && a == b && a.d > 0 { return ZERO }
+    let factor = if a.d == b.d { a.d } else { gcd(a.d, b.d) }
+    let left = std.u64.mul_wide(a.n.unsigned_abs(), b.d / factor)
+    let right = std.u64.mul_wide(b.n.unsigned_abs(), a.d / factor)
+    let d = std.u64.mul_wide(a.d, b.d / factor)
+    let left_negative = a.n < 0
+    let right_negative = (b.n < 0) != subtract
+    if left_negative == right_negative {
+        reduced(left_negative, plus(left, right), d)
+    } else if less(left, right) {
+        reduced(right_negative, minus(right, left), d)
+    } else {
+        reduced(left_negative, minus(left, right), d)
+    }
+}
+
+pub fn add(a: Fraction, b: Fraction) -> Fraction { combine(a, b, false) }
+
+pub fn subtract(a: Fraction, b: Fraction) -> Fraction { combine(a, b, true) }
+
+pub fn multiply(a: Fraction, b: Fraction) -> Fraction {
+    if b == ONE { return a }
+    if a == ONE { return b }
+    let n = std.u64.mul_wide(a.n.unsigned_abs(), b.n.unsigned_abs())
+    reduced((a.n < 0) != (b.n < 0), n, std.u64.mul_wide(a.d, b.d))
+}
+
+pub fn quotient(a: Fraction, b: Fraction) -> Fraction {
+    if b.n == 0 { return INVALID }
+    let n = std.u64.mul_wide(a.n.unsigned_abs(), b.d)
+    let d = std.u64.mul_wide(a.d, b.n.unsigned_abs())
+    reduced((a.n < 0) != (b.n < 0), n, d)
+}

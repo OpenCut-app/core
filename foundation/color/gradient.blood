@@ -1,0 +1,61 @@
+namespace foundation.color
+
+@derive(Copy, Eq, std.Json)
+@repr(C)
+pub struct GradientStop {
+    pub position: f32
+    pub color: Rgba
+}
+
+/// Radii and centers are fractions of the box dimensions. A circle
+/// reaches the farthest corner from its center.
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+@repr(C, u32)
+pub enum RadialSize {
+    Circle
+    Ellipse { radii: foundation.geom.Point }
+}
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "snake_case")
+@repr(C, u32)
+pub enum GradientKind {
+    Linear { angle_deg: f32 }
+    Radial { center: foundation.geom.Point, size: RadialSize }
+}
+
+/// Linear gradients run from origin to end. Radial gradients use origin as
+/// the center and end as the two radii, all in pixels.
+@derive(Copy)
+@repr(C)
+pub struct GradientFrame {
+    pub origin: foundation.geom.Point
+    pub end: foundation.geom.Point
+}
+
+pub fn gradient_frame(kind: GradientKind, period: f32, width: f32, height: f32) -> GradientFrame {
+    let box_size = foundation.geom.point(width, height)
+    match kind {
+        .Linear { angle_deg } => {
+            let turn = foundation.geom.rotation(angle_deg).x_axis
+            let half = ((width * turn.y).abs() + (height * turn.x).abs()) * 0.5
+            let direction = foundation.geom.point(turn.y, -turn.x).times(half)
+            let start = box_size.times(0.5).minus(direction)
+            GradientFrame { origin: start, end: start.plus(direction.times(2.0).times(period)) }
+        }
+        .Radial { center, size } => {
+            let origin = center.scale(box_size)
+            let end = match size {
+                .Circle => {
+                    let dx = origin.x.max(width - origin.x)
+                    let dy = origin.y.max(height - origin.y)
+                    let radius = std.f32.hypot(dx, dy)
+                    foundation.geom.point(radius, radius)
+                }
+                .Ellipse { radii } => radii.scale(box_size)
+            }
+            GradientFrame { origin, end }
+        }
+    }
+}

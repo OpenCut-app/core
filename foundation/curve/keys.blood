@@ -1,0 +1,15 @@
+namespace foundation.curve
+
+pub fn set(mut keys: Vec<Key>, time: foundation.time.Fraction, key: Option<Key>) {
+    let i = lower_bound(keys.view_of(), time)
+    let present = i < keys.len() && keys[i].time == time
+    try {
+        match key {
+            .Some(k) => {
+                assert k.time == time
+                if present { keys[i] = k } else { keys.insert_copy(i, k)? }
+            }
+            .None => if present { let _ = keys.remove_copy(i)? }
+        }
+    } catch { std.NotFound { .. } => { assert false } }
+}
