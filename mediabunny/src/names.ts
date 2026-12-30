@@ -1,5 +1,4 @@
-// Translation between Mediabunny's names and the neutral vocabulary of
-// media/coding.ts. Nothing here touches the browser, so it runs in Node tests.
+// Nothing here touches the browser, so it runs in Node tests.
 import type { AudioCodec, MediaCodec, MetadataTags, VideoCodec } from "mediabunny";
 
 const video: [VideoCodec, string][] = [
@@ -49,18 +48,14 @@ export const isVideoCodec = (codec: MediaCodec): codec is VideoCodec => video.so
 export const isAudioCodec = (codec: MediaCodec): codec is AudioCodec => audio.some(([own]) => own === codec);
 export const isPcm = (codec: MediaCodec) => codec.startsWith("pcm-") || codec === "ulaw" || codec === "alaw";
 
-/** The Mediabunny formats this adapter writes and reads. */
 export type Format = "mp4" | "mov" | "mkv" | "webm" | "ogg" | "wav" | "mp3" | "adts" | "flac" | "ts";
 
 export interface Container {
   container: string;
   format: Format;
-  /** MIME type of a file with a picture, and of one with sound only. */
   mime: string;
   audioMime: string;
-  /** The container holds no pictures, as an `.m4a` is an MP4 with sound only. */
   audioOnly?: boolean;
-  /** The only audio codecs it may hold. */
   only?: AudioCodec[];
 }
 
@@ -110,7 +105,6 @@ export const image = (name: string) => images.find((entry) => entry.container ==
 const ascii = (bytes: Uint8Array, start: number, length: number) =>
   String.fromCharCode(...bytes.subarray(start, start + length));
 
-/** The image format of a file, from its first bytes. */
 export function sniffImage(bytes: Uint8Array): Image | undefined {
   const at = (start: number, ...values: number[]) => values.every((value, i) => bytes[start + i] === value);
   if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return image("png");
@@ -130,7 +124,6 @@ export function sniffImage(bytes: Uint8Array): Image | undefined {
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-/** A frame rate as a fraction of integers: 30 → 30/1, 29.97 → 30000/1001. */
 export function rational(rate: number): [number, number] {
   if (!Number.isFinite(rate) || rate <= 0) return [0, 1];
   const whole = Math.round(rate);
@@ -142,7 +135,6 @@ export function rational(rate: number): [number, number] {
   return [n / divisor, 1000 / divisor];
 }
 
-/** Descriptive tags as plain strings; pictures and raw tags are left out. */
 export function tags(input: MetadataTags): Record<string, string> {
   const out: Record<string, string> = {};
   const put = (key: string, value: string | number | Date | null | undefined) => {

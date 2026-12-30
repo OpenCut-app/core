@@ -1,6 +1,5 @@
 namespace media.time
 
-/// Stream time is measured in ticks of seconds / ticks_per_unit.
 @derive(Copy)
 @repr(C)
 pub struct StreamClock {

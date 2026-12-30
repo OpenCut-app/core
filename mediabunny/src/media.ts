@@ -1,4 +1,3 @@
-// Opening files and finding their streams.
 import {
   ADTS,
   BlobSource,
@@ -22,7 +21,6 @@ const formats = [MP4, QTFF, MATROSKA, WEBM, WAVE, OGG, FLAC, MP3, ADTS, MPEG_TS]
 
 export const open = (blob: Blob) => new Input({ source: new BlobSource(blob), formats });
 
-/** The image format of a file, judged by its bytes rather than its type. */
 export const imageOf = async (blob: Blob) => sniffImage(new Uint8Array(await blob.slice(0, 64).arrayBuffer()));
 
 export async function tracksOf(input: Input) {

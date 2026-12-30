@@ -19,7 +19,6 @@ export interface Tools {
   ffprobe: string;
 }
 
-/** What the installed FFmpeg lists, from its encoder, decoder and format tables. */
 export async function inspectBuild(ffmpeg: string): Promise<Build> {
   const list = async (table: string) =>
     (await execute(ffmpeg, ["-hide_banner", table], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 })).stdout;
@@ -202,7 +201,6 @@ export class FfmpegBackend implements MediaBackend<string> {
   }
 }
 
-/** A backend for the given executables, with what their build reports. */
 export async function createFfmpegBackend(tools: Tools, build?: Build) {
   return new FfmpegBackend(tools, build ?? (await inspectBuild(tools.ffmpeg)));
 }

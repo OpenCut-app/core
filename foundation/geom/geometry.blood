@@ -7,7 +7,6 @@ pub struct Point {
     pub y: f32
 }
 
-/// `p` maps to `x_axis * p.x + y_axis * p.y + origin`.
 @derive(Copy)
 @repr(C)
 pub struct Affine {
@@ -23,8 +22,6 @@ pub struct Rect {
     pub size: Point
 }
 
-/// A content box in canvas pixels, mirrored along its own axes and then
-/// rotated clockwise about its centre.
 @derive(Copy)
 @repr(C)
 pub struct Quad {

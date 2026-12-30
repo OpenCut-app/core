@@ -2,7 +2,6 @@ import { CanvasSink } from "mediabunny";
 import type { Frames } from "../../media/coding.ts";
 import { open, pick, tracksOf } from "./media.ts";
 
-/** Small gray pictures: every `every`th decoded picture after `seek_ms`, `count` at most. */
 export async function frames(blob: Blob, request: Frames, signal?: AbortSignal): Promise<Uint8Array[]> {
   signal?.throwIfAborted();
   const input = open(blob);

@@ -4,7 +4,6 @@ fn linear_key(time: foundation.time.Fraction, value: f32) -> Key {
     Key { time: time, value: value, easing: .Linear }
 }
 
-/// Keep the prefix and return the continuation in its own local time.
 pub fn cut(mut keys: Vec<Key>, at: foundation.time.Fraction, space: Space) -> Vec<Key> fails { foundation.time.Overflow } {
     if keys.is_empty() { return [] }
     let (left, right) = divide(keys, at, space)?
@@ -52,8 +51,6 @@ fn cut_bezier(start: Key, points: Bezier, cut: Key, end: Key, space: Space, mut 
     let t = foundation.time.proportion(start.time, end.time, cut.time)
     let parts = split_segment(curve, t)
     let middle = cut
-    // A cut can push a time control outside its segment. Splitting first
-    // at parameter 1/2 orders both control polygons in time.
     if !parts.bounded() {
         let halves = halve_segment(curve)
         let at = interior_time(start.time, end.time, cut.time, halves.before.end.x)

@@ -12,8 +12,7 @@ pub struct Bezier {
     pub y2: f32
 }
 
-/// Clamps the x coordinates into 0..1, so time progress maps to exactly one
-/// value. False when a control is not finite.
+/// Time controls within 0..1 map time progress to exactly one value.
 pub fn clamp_times(mut bezier: Bezier) -> bool {
     if !(bezier.x1.is_finite() && bezier.y1.is_finite() && bezier.x2.is_finite() && bezier.y2.is_finite()) {
         return false
@@ -32,9 +31,8 @@ priv fn unit(x: f32) -> f32 {
     if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
 }
 
-/// The curve parameter whose x is `t`: Newton's method from `u = t`,
-/// falling back to bisection, which always converges because x is
-/// monotonic when both x controls are within 0..1.
+/// Bisection always converges because x is monotonic when both x controls
+/// are within 0..1.
 fn solve_parameter(x1: f64, x2: f64, t: f64) -> f64 {
     let u = t
     for _ in 0..8u64 {
@@ -58,7 +56,6 @@ fn solve_parameter(x1: f64, x2: f64, t: f64) -> f64 {
     u
 }
 
-/// One coordinate of the cubic with endpoints 0 and 1 and controls `c1`, `c2`.
 priv fn component(c1: f64, c2: f64, u: f64) -> f64 {
     let inv = 1.0 - u
     3.0 * inv * inv * u * c1 + 3.0 * inv * u * u * c2 + u * u * u

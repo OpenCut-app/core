@@ -1,5 +1,5 @@
 // Runs the shared contract in a real browser: bundles page.ts, serves it and
-// the fixtures from localhost (a secure context), and drives it with Playwright.
+// the fixtures from localhost, and drives it with Playwright.
 // OPENCUT_BROWSER names a Chromium-family executable to use instead of the search.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
@@ -17,7 +17,6 @@ import type { Outcome } from "../../media/contract.ts";
 
 const fixtures = fileURLToPath(new URL("../../media/fixtures/", import.meta.url));
 
-/** Chromium builds Playwright has downloaded, newest first. */
 function downloaded(): string[] {
   const cache =
     process.env.PLAYWRIGHT_BROWSERS_PATH ||

@@ -1,7 +1,7 @@
 namespace media.coding
 
-/// The kinds of stream a container holds. A still picture is one image,
-/// not a timed video stream: an animated WebP holds a video stream.
+/// A still picture is one image, not a timed video stream: an animated WebP
+/// holds a video stream.
 @derive(Copy, Eq, std.Json)
 @std.Json(rename_all: "snake_case")
 pub enum Stream { Video, Image, Audio, Subtitle }
@@ -10,15 +10,12 @@ pub enum Stream { Video, Image, Audio, Subtitle }
 @derive(Copy, Eq, std.Json)
 @std.Json(rename_all: "snake_case")
 pub enum Picture {
-    /// The input's own video stream.
     Stream
     /// One input picture, held for the length of the clip.
     Still
-    /// A waveform drawn from the input's sound.
     Waveform
 }
 
-/// One container and the codecs a backend handles in it, in one direction.
 /// Containers and codecs use common format names, never a backend's.
 @derive(std.Json)
 pub struct Support {
@@ -29,8 +26,8 @@ pub struct Support {
     subtitle: Vec<str> = Vec.new()
 }
 
-/// What a backend reports it can read and write. Nothing else decides which
-/// containers and codecs a host offers.
+/// Only a backend's own report decides which containers and codecs a host
+/// offers.
 @derive(std.Json)
 pub struct Capabilities {
     read: Vec<Support> = Vec.new()
@@ -54,15 +51,14 @@ priv fn listed(supports: [Support], container: str, stream: Stream, codec: str) 
     false
 }
 
-/// The decoding and encoding a host's media backend can do. Planning code
-/// names it in `needs`; the host supplies the backend's own report.
+/// Planning code names it in `needs`; the host supplies the backend's own
+/// report.
 pub service Backend {
     fn reads(container: str, stream: Stream, codec: str) -> bool
     fn writes(container: str, stream: Stream, codec: str) -> bool
     fn draws(picture: Picture) -> bool
 }
 
-/// A backend as it described itself.
 pub layer Backend.Reported(capabilities: Capabilities): Backend {
     fn reads(container: str, stream: Stream, codec: str) -> bool { listed(capabilities.read, container, stream, codec) }
     fn writes(container: str, stream: Stream, codec: str) -> bool { listed(capabilities.write, container, stream, codec) }

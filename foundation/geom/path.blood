@@ -9,7 +9,6 @@ pub enum Segment {
     Close
 }
 
-/// `handle_in` and `handle_out` are offsets from `position`.
 @derive(Copy, Eq, std.Json)
 @repr(C)
 pub struct Anchor {
@@ -21,7 +20,6 @@ pub struct Anchor {
 /// Cubic handle length, as a fraction of the radius, for a quarter circle.
 const KAPPA: f32 = 0.552_284_8
 
-/// All path writers report the full count even when only a prefix fits.
 priv fn put(mut out: [Segment], mut count: u64, segment: Segment) {
     if count < out.len() { out[count] = segment }
     count += 1
@@ -43,7 +41,6 @@ pub fn close(mut out: [Segment], mut count: u64) {
     put(mut out, mut count, .Close)
 }
 
-/// Starts the outline at its first point and draws a line to any other.
 pub fn vertex_to(mut out: [Segment], mut count: u64, to: Point) {
     if count == 0 { move_to(mut out, mut count, to) } else { line_to(mut out, mut count, to) }
 }
@@ -59,8 +56,6 @@ pub fn transform(mut path: [Segment], map: Affine) {
     }
 }
 
-/// A rectangle with circular corners of `radius`, clamped to half the
-/// shorter side. Writes the prefix that fits and returns the full count.
 pub fn rounded_rect(rect: Rect, radius: f32, mut out: [Segment]) -> u64 {
     let x0 = rect.origin.x
     let y0 = rect.origin.y
@@ -83,7 +78,6 @@ pub fn rounded_rect(rect: Rect, radius: f32, mut out: [Segment]) -> u64 {
     count
 }
 
-/// Four cubic arcs, a move and a close.
 pub fn ellipse(center: Point, radii: Point, mut out: [Segment]) -> u64 {
     let x = radii.x
     let y = radii.y
@@ -99,8 +93,6 @@ pub fn ellipse(center: Point, radii: Point, mut out: [Segment]) -> u64 {
     count
 }
 
-/// The curve through `path`, mapped by `map`. Returns the full segment count
-/// and writes the prefix that fits.
 pub fn outline(path: [Anchor], closed: bool, map: Affine, mut out: [Segment]) -> u64 {
     let count: u64 = 0
     if path.len() == 0 { return count }

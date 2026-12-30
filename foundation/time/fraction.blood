@@ -1,6 +1,6 @@
 namespace foundation.time
 
-/// Canonical signed seconds. A zero denominator reports an unrepresentable result.
+/// Canonical signed seconds.
 @derive(Copy, Eq, Hash)
 @repr(C)
 pub struct Fraction {

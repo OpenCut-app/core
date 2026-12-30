@@ -1,14 +1,11 @@
 // The TypeScript face of `media.coding` (coding/*.blood). Field names and
 // shapes are the JSON the Blood types read and write; keep both in step.
-// Containers and codecs use common format names, never a backend's.
+// The Blood types document what the fields mean.
 
-/** A still picture is one image, not a timed video stream. */
 export type Stream = "video" | "image" | "audio" | "subtitle";
 
-/** Where the pictures of a written video stream come from. */
 export type Picture = "stream" | "still" | "waveform";
 
-/** One container and the codecs a backend handles in it, in one direction. */
 export interface Support {
   container: string;
   video: string[];
@@ -17,7 +14,6 @@ export interface Support {
   subtitle: string[];
 }
 
-/** What a backend reports it can read and write. */
 export interface Capabilities {
   read: Support[];
   write: Support[];
@@ -26,37 +22,25 @@ export interface Capabilities {
 
 export interface Video {
   codec: string;
-  /** The input stream to read: its pictures, or its sound for a waveform. */
   stream: number;
   picture: Picture;
-  /** Write one picture rather than a timed stream. */
   still: boolean;
-  /** Zero keeps the input's size. */
   width: number;
   height: number;
-  /** A fixed output rate in frames per second, or zero. */
   frame_rate: number;
-  /** The highest rate to keep, or zero. */
   max_frame_rate: number;
-  /** Bits per second, or zero: a lossy codec then follows `quality`. */
   bit_rate: number;
-  /** Perceptual quality, 0 to 100, for a lossy codec without a bit rate. */
   quality: number;
-  /** An animation repeats forever. */
   repeat: boolean;
-  /** Where reading starts, and which decoded picture after it a still keeps. */
   seek_ms: number;
   frame: number;
-  /** RGB colors (0xRRGGBB) for drawn pictures, such as a waveform. */
   colors: number[];
 }
 
 export interface Audio {
   codec: string;
   stream: number;
-  /** Bits per second, or zero for a lossless or fixed-rate codec. */
   bit_rate: number;
-  /** Zero keeps the input's rate and channel count. */
   sample_rate: number;
   channels: number;
 }
@@ -66,19 +50,15 @@ export interface Subtitle {
   stream: number;
 }
 
-/** One output file in one container. Metadata and chapters are not copied. */
 export interface Job {
   container: string;
   video: Video | null;
   audio: Audio | null;
   subtitle: Subtitle | null;
-  /** Length of the output, for progress and for clips made from a still. */
   duration_ms: number;
-  /** Bytes the whole file must fit in. The bit rates were planned for it. */
   size_limit: number;
 }
 
-/** Grayscale samples, `width × height` bytes each. */
 export interface Frames {
   stream: number;
   width: number;
@@ -88,7 +68,6 @@ export interface Frames {
   seek_ms: number;
 }
 
-/** Decoded sound: interleaved 32-bit float samples, little-endian. */
 export interface Samples {
   stream: number;
   sample_rate: number;
@@ -98,12 +77,10 @@ export interface Samples {
 export interface VideoTrack {
   index: number;
   codec: string;
-  /** Displayed size, after pixel aspect and rotation. */
   width: number;
   height: number;
   frame_rate_n: number;
   frame_rate_d: number;
-  /** The stream is one picture, as in a photo. */
   still: boolean;
 }
 
@@ -119,7 +96,6 @@ export interface SubtitleTrack {
   codec: string;
 }
 
-/** What a backend reads from a file. */
 export interface Info {
   container: string;
   duration_ms: number;
@@ -171,7 +147,6 @@ export function writes(capabilities: Capabilities, container: string, stream: St
   return listed(capabilities.write, container, stream, codec);
 }
 
-/** A job with every optional field at its neutral default. */
 export function job(fields: Partial<Job> & Pick<Job, "container">): Job {
   return { video: null, audio: null, subtitle: null, duration_ms: 0, size_limit: 0, ...fields };
 }

@@ -1,11 +1,9 @@
-// What this backend reports, assembled from questions put to the platform.
-// The questions are injected so tests can answer them without a browser.
+// The platform's answers are injected so tests can give them without a browser.
 import type { MediaCodec } from "mediabunny";
 import { support, type Capabilities, type Support } from "../../media/coding.ts";
 import { audioCodecName, containers, images, isAudioCodec, isPcm, isVideoCodec, videoCodecName, type Format } from "./names.ts";
 
 export interface Platform {
-  /** The codecs Mediabunny can store in a format. */
   codecs(format: Format): MediaCodec[];
   canEncode(codec: MediaCodec): Promise<boolean>;
   canDecode(codec: MediaCodec): Promise<boolean>;
@@ -13,7 +11,6 @@ export interface Platform {
   writesImage(mime: string): Promise<boolean>;
 }
 
-/** Memoize a codec question: every container asks it again. */
 function once(ask: (codec: MediaCodec) => Promise<boolean>) {
   const answers = new Map<MediaCodec, Promise<boolean>>();
   return (codec: MediaCodec) => {

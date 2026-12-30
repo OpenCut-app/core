@@ -47,7 +47,6 @@ fn Distance.as_float(x: Distance) -> f64 {
     x.low.to_f64()
 }
 
-/// Dimensionless distance between two times, with exact integer differences.
 pub fn proportion(start: Fraction, end: Fraction, at: Fraction) -> f64 {
     assert compare(start, end) < 0
     let part = distance_units(start, at, end)

@@ -1,11 +1,6 @@
-// How media vocabulary maps onto FFmpeg: encoders and decoders for each
-// codec, muxers and their options for each container.
-
 interface Codec {
-  /** Encoder for a timed stream, and for a single picture when it differs. */
   encoder: string;
   still?: string;
-  /** Decoders that read it; any one is enough. Defaults to the codec name. */
   decoders?: string[];
 }
 
@@ -73,12 +68,10 @@ export const codecs: Record<string, Codec> = {
 };
 
 interface Container {
-  /** Muxer that writes it, and the demuxer that reads it when it differs. */
   muxer: string;
   demuxer?: string;
   /** FFmpeg picks the muxer from this filename extension. */
   extension: string;
-  /** Output options for this container. */
   options?: string[];
   video?: string[];
   image?: string[];
@@ -200,7 +193,6 @@ export const containers: Record<string, Container> = {
   heif: { muxer: "mp4", demuxer: "mov", extension: "mp4", options: ["-f", "mp4"], image: ["hevc"] },
 };
 
-/** Containers holding pictures rather than movies. */
 export function isPictureContainer(container: string) {
   return Boolean(containers[container]?.image?.length) || container === "apng";
 }

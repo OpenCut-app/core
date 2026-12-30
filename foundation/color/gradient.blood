@@ -7,8 +7,6 @@ pub struct GradientStop {
     pub color: Rgba
 }
 
-/// Radii and centers are fractions of the box dimensions. A circle
-/// reaches the farthest corner from its center.
 @derive(Copy, Eq, std.Json)
 @std.Json(rename_all: "snake_case")
 @repr(C, u32)

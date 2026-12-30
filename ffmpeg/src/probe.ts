@@ -124,10 +124,6 @@ function track(stream: Stream, still: boolean): VideoTrack {
   };
 }
 
-/**
- * The neutral description of a probed file. `duration` measures timed
- * pictures without a container duration, as in APNG.
- */
 export async function describe(probe: Probe, path: string, duration?: () => Promise<number>): Promise<Info> {
   const { streams, format } = probe;
   const pictures = streams.filter((s) => s.codec_type === "video" && !s.disposition?.attached_pic && s.width && s.height);

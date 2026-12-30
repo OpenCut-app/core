@@ -26,7 +26,6 @@ test("a missing muxer or decoder hides that container in that direction", () => 
   assert.ok(writes(caps, "mkv", "video", "h264") && !writes(caps, "mp4", "video", "h264"));
   assert.ok(reads(caps, "mp4", "video", "h264") && !reads(caps, "mp4", "audio", "aac"));
   assert.ok(!reads(caps, "avi", "video", "h264"));
-  // Pictures are read both as stills and as one-frame streams.
   const pictures = capabilitiesOf({ encoders: new Set(), decoders: new Set(["png"]) });
   assert.ok(reads(pictures, "png", "image", "png") && reads(pictures, "png", "video", "png"));
 });

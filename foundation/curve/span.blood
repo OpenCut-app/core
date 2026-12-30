@@ -1,6 +1,5 @@
 namespace foundation.curve
 
-/// One eased segment between two keys, with values in interpolation space.
 @derive(Copy)
 struct Segment {
     pub bezier: Bezier
@@ -14,8 +13,8 @@ struct Point {
     pub y: f64
 }
 
-/// Part of a segment in the original segment's coordinates. The controls can
-/// still describe motion when both endpoints have the same y.
+/// Unlike a Bezier, a span's controls still describe motion when both
+/// endpoints have the same y.
 @derive(Copy)
 struct Span {
     pub start: Point
@@ -39,23 +38,20 @@ fn Halves.bounded(halves: Halves) -> bool {
     has_bounded_times(halves.before) && has_bounded_times(halves.after)
 }
 
-/// Cuts at parameter 1/2, which orders both control polygons in time, so
-/// further cuts of either half stay valid.
+/// Parameter 1/2 orders both control polygons in time, so further cuts of
+/// either half stay valid.
 fn halve_segment(segment: Segment) -> Halves {
     subdivide(segment_span(segment), 0.5)
 }
 
-/// Cuts at progress `t` through the span's own time range.
 fn split_span(span: Span, t: f64) -> Halves {
     let width = span.end.x - span.start.x
     let u = solve_parameter((span.c1.x - span.start.x) / width, (span.c2.x - span.start.x) / width, t)
     subdivide(span, u)
 }
 
-/// The easing that draws `span` between keys valued `from` and `to`. False
-/// when no finite easing does, as with equal values. Normalizing against the
-/// rounded keys prevents a tiny rounding error in a small value span from
-/// scaling an entire excursion.
+/// Normalizing against the rounded keys `from` and `to` prevents a tiny
+/// rounding error in a small value span from scaling an entire excursion.
 fn fit_span(span: Span, from: f64, to: f64) -> Option<Bezier> {
     let width = span.end.x - span.start.x
     let height = to - from
@@ -80,7 +76,6 @@ priv fn segment_span(segment: Segment) -> Span {
     }
 }
 
-/// De Casteljau subdivision.
 priv fn subdivide(span: Span, u: f64) -> Halves {
     let a = lerp(span.start, span.c1, u)
     let b = lerp(span.c1, span.c2, u)

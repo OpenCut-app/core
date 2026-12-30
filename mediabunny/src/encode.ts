@@ -35,7 +35,6 @@ export async function encode(
   return result;
 }
 
-/** Refuse a job this backend did not report it can write. */
 function check(capabilities: Capabilities, job: Job) {
   const streams: [string, "video" | "image" | "audio" | "subtitle", string][] = [];
   if (job.video) streams.push([job.video.still ? "picture" : "video", job.video.still ? "image" : "video", job.video.codec]);
@@ -113,7 +112,6 @@ interface Run {
   conversion?: Conversion;
 }
 
-/** Run `body`, and on any error or abort stop the conversion and the output. */
 async function guarded(entry: Container, options: EncodeOptions<Blob>, body: (run: Run) => Promise<void>) {
   const run: Run = { output: new Output({ format: outputFormat(entry.format), target: new BufferTarget() }) };
   const cancel = () => void run.conversion?.cancel().catch(() => {});
@@ -135,7 +133,6 @@ async function guarded(entry: Container, options: EncodeOptions<Blob>, body: (ru
 const progress = (options: EncodeOptions<Blob>) => (fraction: number) =>
   options.progress?.(Math.min(1, Math.max(0, fraction)));
 
-/** A timed file from a timed file. */
 async function convert(blob: Blob, job: Job, options: EncodeOptions<Blob>) {
   const input = open(blob);
   try {
@@ -167,7 +164,6 @@ async function convert(blob: Blob, job: Job, options: EncodeOptions<Blob>) {
   }
 }
 
-/** A clip that holds one picture for the job's length, with the file's sound if asked. */
 async function hold(blob: Blob, job: Job, options: EncodeOptions<Blob>) {
   const video = job.video!;
   const rate = video.frame_rate || 30;

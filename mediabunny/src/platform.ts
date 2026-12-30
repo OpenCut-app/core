@@ -1,4 +1,3 @@
-// The browser's answers to the capability questions, and Mediabunny's formats.
 import {
   AdtsOutputFormat,
   canDecode,

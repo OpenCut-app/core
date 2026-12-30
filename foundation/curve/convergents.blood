@@ -1,7 +1,5 @@
 namespace foundation.curve
 
-/// Pick the closest continued-fraction convergent that leaves all key
-/// distances representable on both sides of the cut.
 fn interior_time(
     start: foundation.time.Fraction,
     end: foundation.time.Fraction,

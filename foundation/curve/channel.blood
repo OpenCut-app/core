@@ -37,7 +37,6 @@ fn Space.encode(space: Space, value: f64) -> f32 {
     }
 }
 
-/// First key on or after the given time.
 pub fn lower_bound(keys: [Key], at: foundation.time.Fraction) -> u64 {
     let lo: u64 = 0
     let hi = keys.len()
@@ -63,7 +62,6 @@ pub fn retime(mut keys: [Key], factor: foundation.time.Fraction) fails { foundat
     }
 }
 
-/// A channel with at least one key holds its endpoints outside their span.
 pub fn evaluate(keys: [Key], at: foundation.time.Fraction, space: Space) -> f32 {
     match locate(keys, at) {
         .Value(value) => value

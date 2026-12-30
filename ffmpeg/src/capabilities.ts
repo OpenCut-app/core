@@ -1,7 +1,6 @@
 import { support, type Capabilities, type Stream, type Support } from "../../media/coding.ts";
 import { codecs, containers } from "./vocabulary.ts";
 
-/** What one FFmpeg build lists. A missing list means "assume all". */
 export interface Build {
   encoders: Set<string>;
   decoders?: Set<string>;
@@ -23,7 +22,6 @@ function decodes(build: Build, codec: string) {
   return (entry.decoders ?? [codec]).some((name) => build.decoders!.has(name));
 }
 
-/** The containers and codecs a build can write and read, in media vocabulary. */
 export function capabilitiesOf(build: Build): Capabilities {
   const write: Support[] = [];
   const read: Support[] = [];

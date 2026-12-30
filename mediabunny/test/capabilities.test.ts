@@ -5,8 +5,6 @@ import { reads, writes } from "../../media/coding.ts";
 import { assemble, type Platform } from "../src/capabilities.ts";
 import type { Format } from "../src/names.ts";
 
-// A browser that encodes VP9 and Opus only, decodes H.264, VP9, AAC and Opus,
-// reads PNG and JPEG and writes PNG.
 const codecs: Record<Format, MediaCodec[]> = {
   mp4: ["avc", "vp9", "aac", "opus", "pcm-s16"],
   mov: ["avc", "aac"],

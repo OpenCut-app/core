@@ -34,7 +34,6 @@ priv fn component_at(keys: [Key], base: f32, at: foundation.time.Fraction, space
     blend(start.value, end.value, t, space)
 }
 
-/// RGB keys store sRGB values. Opacity is already linear.
 pub fn color_channel_space(channel: u64) -> Space {
     if channel < 3 { .Srgb } else { .Linear }
 }

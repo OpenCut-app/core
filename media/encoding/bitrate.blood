@@ -2,8 +2,7 @@ namespace media.encoding
 
 pub const MIN_VIDEO_BIT_RATE: u64 = 64_000
 
-/// Rounded to whole bits per second. The caller chooses hundredths of a bit
-/// per pixel for its own quality scale.
+/// The caller chooses hundredths of a bit per pixel for its own quality scale.
 pub fn video_bit_rate(pixels: u32, fps_n: u32, fps_d: u32, centibits: u32) -> u64 {
     let d = fps_d.to_u64() * 100
     let total = std.u64.mul_wide(pixels.to_u64() * centibits.to_u64(), fps_n.to_u64())

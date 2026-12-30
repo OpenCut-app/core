@@ -10,7 +10,6 @@ export interface Fixture {
   info: Expectation;
 }
 
-/** The files in `fixtures/`. */
 export const fixtures: Fixture[] = [
   {
     name: "clip.mp4",
@@ -58,13 +57,11 @@ export const fixtures: Fixture[] = [
   },
 ];
 
-/** Facts about a file. Unlisted fields are not checked; `null` means absent. */
 export interface Expectation {
   container?: string;
   duration?: [number, number];
   video?: { codec?: string; width?: number; height?: number; frame_rate?: number; still?: boolean } | null;
   audio?: { codec?: string; channels?: number; sample_rate?: number } | null;
-  /** Bytes the file may take at most. */
   bytes?: number;
 }
 
@@ -186,7 +183,6 @@ export interface Outcome {
   detail?: string;
 }
 
-/** The stream kinds and codecs a job writes, for capability checks. */
 export function written(job: Job): [Stream, string][] {
   const streams: [Stream, string][] = [];
   if (job.video) streams.push([job.video.still ? "image" : "video", job.video.codec]);
@@ -235,11 +231,9 @@ export interface Harness<File> {
   load(name: string): Promise<File>;
   /** Where a backend that writes named files puts a scenario's output. */
   target?(scenario: string, container: string): File;
-  /** Size of a written file, for size checks. */
   size?(file: File): Promise<number>;
 }
 
-/** Run every scenario against one backend. Never throws: failures are outcomes. */
 export async function runContract<File>(backend: MediaBackend<File>, harness: Harness<File>): Promise<Outcome[]> {
   const caps = backend.capabilities;
   const outcomes: Outcome[] = [];

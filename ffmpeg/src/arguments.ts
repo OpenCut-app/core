@@ -15,7 +15,6 @@ export const localInput = [
   String(MAX_PIXELS * 4),
 ];
 
-/** Encode the job in two passes: a video bit rate that must meet a size limit. */
 export function twoPass(job: Job) {
   return Boolean(job.size_limit && job.video && !job.video.still && job.video.bit_rate);
 }
@@ -130,10 +129,6 @@ function videoArguments(job: Job, video: Video) {
   return ["-map", `0:${video.stream}`, ...encoder, ...options, "-threads:v", "1", "-vf", filters.join(",")];
 }
 
-/**
- * The command for one job. `pass` is 0 for a single pass, or 1 and 2. Paths
- * and stream numbers are separate arguments, never parsed as command syntax.
- */
 export function encodeArguments(input: string, job: Job, output: string, pass: 0 | 1 | 2 = 0, passLog = "") {
   const container = containers[job.container];
   if (!container) throw new Error(`Unknown container “${job.container}”.`);
@@ -166,7 +161,6 @@ export function encodeArguments(input: string, job: Job, output: string, pass: 0
   return [...args, ...(container.options ?? []), output];
 }
 
-/** Gray samples of one video stream, as raw bytes on standard output. */
 export function frameArguments(input: string, stream: number, width: number, height: number, count: number, every: number, seekMs: number) {
   const filters = every > 1 ? [`select=not(mod(n\\,${every}))`] : [];
   filters.push(`scale=${width}:${height}:flags=area`, "format=gray");
@@ -197,7 +191,6 @@ export function frameArguments(input: string, stream: number, width: number, hei
   ];
 }
 
-/** One sound stream as interleaved 32-bit float samples on standard output. */
 export function sampleArguments(input: string, { stream, sample_rate, channels }: Samples) {
   return [
     "-hide_banner",

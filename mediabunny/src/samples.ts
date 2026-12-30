@@ -2,13 +2,11 @@ import { Conversion, NullTarget, Output, WavOutputFormat, type AudioSample } fro
 import type { Samples } from "../../media/coding.ts";
 import { open, pick, tracksOf } from "./media.ts";
 
-// Chunks decoded ahead of the reader before decoding waits.
 const ahead = 16;
 
 /**
- * Decoded sound as interleaved little-endian 32-bit floats. A conversion to
- * float WAV does the decoding, mixing and resampling; its samples are taken
- * as they pass, and the file itself is thrown away.
+ * A conversion to float WAV does the decoding, mixing and resampling; its
+ * samples are taken as they pass, and the file itself is thrown away.
  */
 export async function* samples(blob: Blob, request: Samples, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
   signal?.throwIfAborted();

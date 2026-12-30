@@ -96,7 +96,6 @@ async function probeImage(blob: Blob, image: Image): Promise<Info> {
   };
 }
 
-/** The length of an animated picture, where the browser can tell. */
 async function animated(blob: Blob, image: Image) {
   if (typeof ImageDecoder === "undefined" || !["gif", "webp", "avif"].includes(image.container)) return undefined;
   if (!(await ImageDecoder.isTypeSupported(image.mime))) return undefined;

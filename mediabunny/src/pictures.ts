@@ -1,10 +1,8 @@
-// Single pictures: decoding one from a file, scaling it, and writing it.
 import { CanvasSink } from "mediabunny";
 import type { Video } from "../../media/coding.ts";
 import { imageOf, open, pick, tracksOf } from "./media.ts";
 import type { Image } from "./names.ts";
 
-/** The picture a job starts from, at its own size: an image file, or a frame of a video. */
 export async function picture(blob: Blob, video: Video): Promise<ImageBitmap> {
   const image = await imageOf(blob);
   if (image) {
@@ -28,7 +26,6 @@ export async function picture(blob: Blob, video: Video): Promise<ImageBitmap> {
   }
 }
 
-/** The output size: zero keeps the picture's own, and one side alone keeps its shape. */
 export function fit(width: number, height: number, wanted: Pick<Video, "width" | "height">): [number, number] {
   if (wanted.width && wanted.height) return [wanted.width, wanted.height];
   if (wanted.width) return [wanted.width, Math.max(1, Math.round((height * wanted.width) / width))];
@@ -36,7 +33,6 @@ export function fit(width: number, height: number, wanted: Pick<Video, "width" |
   return [width, height];
 }
 
-/** Draw a picture onto a canvas of the given size, resampled smoothly. */
 export async function draw(source: ImageBitmap, width: number, height: number) {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d")!;
