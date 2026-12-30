@@ -19,7 +19,7 @@ pub enum Picture {
 }
 
 /// One container and the codecs a backend handles in it, in one direction.
-/// Containers and codecs are named in the vocabulary of the media README.
+/// Containers and codecs use common format names, never a backend's.
 @derive(std.Json)
 pub struct Support {
     container: str

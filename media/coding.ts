@@ -1,6 +1,6 @@
 // The TypeScript face of `media.coding` (coding/*.blood). Field names and
 // shapes are the JSON the Blood types read and write; keep both in step.
-// Containers and codecs use the vocabulary in README.md, never a backend's.
+// Containers and codecs use common format names, never a backend's.
 
 /** A still picture is one image, not a timed video stream. */
 export type Stream = "video" | "image" | "audio" | "subtitle";
