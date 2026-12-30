@@ -8,8 +8,6 @@ pub enum Rounding {
     Nearest
 }
 
-// Frame indexes can be wider than either time or rate. Work in magnitudes
-// until the boundary is reduced, including for times before the origin.
 priv fn index(at: Fraction, rate: Fraction, rounding: Rounding) -> std.u64.Wide {
     assert rate.n > 0
     let n = std.u64.mul_wide(at.n.unsigned_abs(), rate.n.to_u64())

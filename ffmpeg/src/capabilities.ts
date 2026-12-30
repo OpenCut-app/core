@@ -22,6 +22,10 @@ function decodes(build: Build, codec: string) {
   return (entry.decoders ?? [codec]).some((name) => build.decoders!.has(name));
 }
 
+function readStillsAsFramesToo(reading: Support) {
+  for (const codec of reading.image) if (!reading.video.includes(codec)) reading.video.push(codec);
+}
+
 export function capabilitiesOf(build: Build): Capabilities {
   const write: Support[] = [];
   const read: Support[] = [];
@@ -34,8 +38,7 @@ export function capabilitiesOf(build: Build): Capabilities {
         if (decodes(build, codec)) reading[stream].push(codec);
       }
     }
-    // Read pictures back as both stills and frames of a timed stream.
-    for (const codec of reading.image) if (!reading.video.includes(codec)) reading.video.push(codec);
+    readStillsAsFramesToo(reading);
     if (!build.muxers || build.muxers.has(container.muxer)) {
       if (streams.some((stream) => writing[stream].length)) write.push(writing);
     }
@@ -43,17 +46,14 @@ export function capabilitiesOf(build: Build): Capabilities {
       if (streams.some((stream) => reading[stream].length)) read.push(reading);
     }
   }
-  // Holding a still and drawing a waveform are standard filters in every build.
-  return { read, write, pictures: ["stream", "still", "waveform"] };
+  const picturesEveryBuildDraws: Capabilities["pictures"] = ["stream", "still", "waveform"];
+  return { read, write, pictures: picturesEveryBuildDraws };
 }
 
-// `ffmpeg -encoders` and `-decoders` print flags, then the name.
 export function codecNames(listing: string) {
   return new Set([...listing.matchAll(/^ *[AVS]\S{5}\s+([\w-]+)/gm)].map((match) => match[1]));
 }
 
-// `ffmpeg -muxers` and `-demuxers` print D/E (and on newer builds d) flags, then
-// one or more comma-separated names.
 export function formatNames(listing: string) {
   const names = new Set<string>();
   const body = listing.slice(listing.indexOf("--") + 2);

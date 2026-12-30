@@ -15,8 +15,7 @@ import type { Info } from "../../media/coding.ts";
 import { imageOf, open, tracksOf } from "./media.ts";
 import { audioCodecName, rational, tags, videoCodecName, type Image } from "./names.ts";
 
-// WebM before Matroska: it is a subclass.
-const names: [abstract new (...args: never[]) => InputFormat, string][] = [
+const subclassesBeforeTheirBases: [abstract new (...args: never[]) => InputFormat, string][] = [
   [WebMInputFormat, "webm"],
   [MatroskaInputFormat, "mkv"],
   [QuickTimeInputFormat, "mov"],
@@ -42,14 +41,13 @@ async function probeMedia(blob: Blob, signal?: AbortSignal): Promise<Info> {
   try {
     const tracks = await tracksOf(input);
     const format = await input.getFormat();
-    // Tracks in codecs this vocabulary cannot name, such as cover art, are not reported.
     const video = await input.getPrimaryVideoTrack({ filter: async (track) => !!videoCodecName(await track.getCodec()) });
     const audio = await input.getPrimaryAudioTrack({ filter: async (track) => !!audioCodecName(await track.getCodec()) });
     const subtitle = tracks.find((track) => track.type === "subtitle");
     signal?.throwIfAborted();
     const [n, d] = video ? rational((await video.computeFrameRateMetrics()).bestGuessFrameRate) : [0, 1];
     return {
-      container: names.find(([type]) => format instanceof type)?.[1] ?? "unknown",
+      container: subclassesBeforeTheirBases.find(([type]) => format instanceof type)?.[1] ?? "unknown",
       duration_ms: Math.ceil((await input.computeDuration()) * 1000),
       video: video && {
         index: tracks.indexOf(video),

@@ -8,11 +8,14 @@ test("only installed encoders are reported, per container and stream", () => {
   assert.ok(writes(caps, "mp4", "video", "h264") && writes(caps, "mp4", "audio", "aac"));
   assert.ok(writes(caps, "mkv", "video", "h264") && !writes(caps, "mp4", "video", "hevc"));
   assert.ok(!caps.write.some((entry) => entry.container === "webm"));
-  // An animated WebP needs its own encoder; a still needs the other one.
-  assert.ok(writes(caps, "webp", "video", "webp") && !writes(caps, "webp", "image", "webp"));
   assert.ok(writes(caps, "png", "image", "png") && writes(caps, "ico", "image", "png") && !writes(caps, "png", "video", "png"));
   assert.deepEqual(caps.pictures, ["stream", "still", "waveform"]);
   assert.equal(capabilitiesOf({ encoders: new Set() }).write.length, 0);
+});
+
+test("an animated WebP needs its own encoder and a still needs the other one", () => {
+  const caps = capabilitiesOf({ encoders: new Set(["libx264", "aac", "libwebp_anim", "png"]) });
+  assert.ok(writes(caps, "webp", "video", "webp") && !writes(caps, "webp", "image", "webp"));
 });
 
 test("a missing muxer or decoder hides that container in that direction", () => {

@@ -1,6 +1,5 @@
 namespace foundation.color
 
-/// Straight-alpha sRGB, every component in 0..1.
 @derive(Copy, Eq, std.Json)
 @repr(C)
 pub struct Rgba {
@@ -18,6 +17,11 @@ pub fn Rgba.is_finite(color: Rgba) -> bool {
 }
 
 pub fn byte(value: f32) -> u8 {
-    // Adding the half unit in f32 can round a value just below 0.5 up to 1.
     ((value * 255.0).to_f64() + 0.5).clamp(0.0, 255.0).to_u8()
+}
+
+test "a value just below half a byte step rounds to zero, where f32 addition would round it up" {
+    let just_below_half_step: f32 = 0.0019607842
+    assert just_below_half_step * 255.0 < 0.5
+    assert byte(just_below_half_step) == 0
 }

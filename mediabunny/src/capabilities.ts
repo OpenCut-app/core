@@ -1,4 +1,3 @@
-// The platform's answers are injected so tests can give them without a browser.
 import type { MediaCodec } from "mediabunny";
 import { support, type Capabilities, type Support } from "../../media/coding.ts";
 import { audioCodecName, containers, images, isAudioCodec, isPcm, isVideoCodec, videoCodecName, type Format } from "./names.ts";
@@ -27,17 +26,16 @@ async function filter<T>(values: T[], keep: (value: T) => Promise<boolean>) {
 const empty = (entry: Support) => !entry.video.length && !entry.image.length && !entry.audio.length && !entry.subtitle.length;
 
 export async function assemble(platform: Platform): Promise<Capabilities> {
-  // PCM is written and read by Mediabunny itself, never by the browser.
-  const encodes = once((codec) => (isPcm(codec) ? Promise.resolve(true) : platform.canEncode(codec)));
-  const decodes = once((codec) => (isPcm(codec) ? Promise.resolve(true) : platform.canDecode(codec)));
+  const handledByMediabunnyItself = isPcm;
+  const encodes = once((codec) => (handledByMediabunnyItself(codec) ? Promise.resolve(true) : platform.canEncode(codec)));
+  const decodes = once((codec) => (handledByMediabunnyItself(codec) ? Promise.resolve(true) : platform.canDecode(codec)));
 
-  // Mediabunny's demuxers read the codecs its muxers write, so one list serves both directions.
   const media = (usable: (codec: MediaCodec) => Promise<boolean>) =>
     Promise.all(
       containers.map(async (entry) => {
-        const codecs = platform.codecs(entry.format);
-        const video = entry.audioOnly ? [] : codecs.filter(isVideoCodec);
-        const audio = codecs.filter(isAudioCodec).filter((codec) => !entry.only || entry.only.includes(codec));
+        const codecsMuxedAndDemuxed = platform.codecs(entry.format);
+        const video = entry.audioOnly ? [] : codecsMuxedAndDemuxed.filter(isVideoCodec);
+        const audio = codecsMuxedAndDemuxed.filter(isAudioCodec).filter((codec) => !entry.only || entry.only.includes(codec));
         return support(entry.container, {
           video: (await filter(video, usable)).map((codec) => videoCodecName(codec)!),
           audio: (await filter(audio, usable)).map((codec) => audioCodecName(codec)!),

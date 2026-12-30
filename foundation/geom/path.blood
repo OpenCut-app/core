@@ -17,8 +17,7 @@ pub struct Anchor {
     pub handle_out: Point
 }
 
-/// Cubic handle length, as a fraction of the radius, for a quarter circle.
-const KAPPA: f32 = 0.552_284_8
+const QUARTER_CIRCLE_HANDLE_PER_RADIUS: f32 = 0.552_284_8
 
 priv fn put(mut out: [Segment], mut count: u64, segment: Segment) {
     if count < out.len() { out[count] = segment }
@@ -62,7 +61,7 @@ pub fn rounded_rect(rect: Rect, radius: f32, mut out: [Segment]) -> u64 {
     let x1 = x0 + rect.size.x
     let y1 = y0 + rect.size.y
     let r = std.f32.min(std.f32.max(radius, 0.0), std.f32.min(rect.size.x.abs(), rect.size.y.abs()) / 2.0)
-    let k = r * KAPPA
+    let k = r * QUARTER_CIRCLE_HANDLE_PER_RADIUS
     let round = r > 0.0
     let count: u64 = 0
     move_to(mut out, mut count, point(x0 + r, y0))
@@ -81,8 +80,8 @@ pub fn rounded_rect(rect: Rect, radius: f32, mut out: [Segment]) -> u64 {
 pub fn ellipse(center: Point, radii: Point, mut out: [Segment]) -> u64 {
     let x = radii.x
     let y = radii.y
-    let kx = x * KAPPA
-    let ky = y * KAPPA
+    let kx = x * QUARTER_CIRCLE_HANDLE_PER_RADIUS
+    let ky = y * QUARTER_CIRCLE_HANDLE_PER_RADIUS
     let count: u64 = 0
     move_to(mut out, mut count, center.plus(point(x, 0.0)))
     cubic_to(mut out, mut count, center.plus(point(x, ky)), center.plus(point(kx, y)), center.plus(point(0.0, y)))

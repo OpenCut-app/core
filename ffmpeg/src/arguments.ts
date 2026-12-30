@@ -1,10 +1,8 @@
 import type { Audio, Job, Samples, Video } from "../../media/coding.ts";
 import { codecs, containers, isPictureContainer } from "./vocabulary.ts";
 
-// Bound allocations while decoding. A single high-resolution photo can
-// otherwise allocate a full set of frame buffers per CPU thread.
 export const MAX_PIXELS = 64_000_000;
-export const localInput = [
+export const boundedLocalInput = [
   "-protocol_whitelist",
   "file",
   "-threads",
@@ -25,8 +23,6 @@ function encoderFor(codec: string, still: boolean) {
   return still ? (entry.still ?? entry.encoder) : entry.encoder;
 }
 
-// Pictures follow a percentage quality. Each encoder has its own scale,
-// and some run in the opposite direction.
 function pictureOptions(job: Job, video: Video, animated: boolean) {
   const { codec, quality } = video;
   const args: string[] = [];
@@ -41,9 +37,8 @@ function pictureOptions(job: Job, video: Video, animated: boolean) {
   } else if (codec === "jpegxl") {
     args.push("-distance", quality >= 95 ? "0" : quality >= 82 ? "1" : "3", "-effort", "5");
   } else if (codec === "hevc") {
-    // Chroma subsampling would round odd-sized photos to even dimensions.
-    const odd = video.width % 2 || video.height % 2;
-    args.push("-pix_fmt", odd ? "yuv444p" : "yuv420p", "-preset", "fast");
+    const oddSizeNeedsFullChroma = video.width % 2 || video.height % 2;
+    args.push("-pix_fmt", oddSizeNeedsFullChroma ? "yuv444p" : "yuv420p", "-preset", "fast");
     args.push("-crf", String(Math.floor((5100 - quality * 43) / 100)));
     args.push("-x265-params", "pools=none:frame-threads=1:log-level=error", "-tag:v", "hvc1");
   } else if (job.container === "psd" || job.container === "ico") {
@@ -52,6 +47,8 @@ function pictureOptions(job: Job, video: Video, animated: boolean) {
   if (animated && video.repeat) args.push(job.container === "apng" ? "-plays" : "-loop", "0");
   return args;
 }
+
+const PRORES_422_HQ = "3";
 
 function movieOptions(video: Video) {
   const args: string[] = [];
@@ -70,23 +67,26 @@ function movieOptions(video: Video) {
       args.push("-cpu-used", "4", "-row-mt", "1");
       break;
     case "prores":
-      // ProRes 422 HQ.
-      args.push("-profile:v", "3", "-pix_fmt", "yuv422p10le");
+      args.push("-profile:v", PRORES_422_HQ, "-pix_fmt", "yuv422p10le");
       break;
   }
   if (video.frame_rate && video.picture === "stream") args.push("-r", String(video.frame_rate));
   return args;
 }
 
+const allowExperimentalEncoder = ["-strict", "-2"];
+
 function audioOptions(audio: Audio) {
   const args = ["-c:a", encoderFor(audio.codec, false)];
-  // FFmpeg's DTS encoder is marked experimental.
-  if (audio.codec === "dts") args.push("-strict", "-2");
+  if (audio.codec === "dts") args.push(...allowExperimentalEncoder);
   if (audio.sample_rate) args.push("-ar", String(audio.sample_rate));
   if (audio.bit_rate) args.push("-b:a", String(audio.bit_rate));
   if (audio.channels) args.push("-ac", String(audio.channels));
   return args;
 }
+
+const perFramePaletteInBoundedMemory =
+  "split[pixels][colors];[colors]palettegen=stats_mode=single[pal];[pixels][pal]paletteuse=new=1:dither=bayer:bayer_scale=3";
 
 const hex = (color: number) => "0x" + color.toString(16).padStart(6, "0");
 
@@ -117,10 +117,7 @@ function videoArguments(job: Job, video: Video) {
   if (video.max_frame_rate) filters.push(`fps=${video.max_frame_rate}`);
   filters.push(`scale=${video.width}:${video.height}:flags=lanczos`, "setsar=1");
   if (animated && job.container === "gif") {
-    // A per-frame palette keeps memory bounded even for long recordings.
-    filters.push(
-      "split[pixels][colors];[colors]palettegen=stats_mode=single[pal];[pixels][pal]paletteuse=new=1:dither=bayer:bayer_scale=3",
-    );
+    filters.push(perFramePaletteInBoundedMemory);
   }
   if (video.picture === "still") {
     const seconds = String(job.duration_ms / 1000);
@@ -144,7 +141,7 @@ export function encodeArguments(input: string, job: Job, output: string, pass: 0
     "-nostats",
     "-filter_threads",
     "1",
-    ...localInput,
+    ...boundedLocalInput,
     ...(job.video?.seek_ms ? ["-ss", String(job.video.seek_ms / 1000)] : []),
     "-i",
     input,
@@ -171,7 +168,7 @@ export function frameArguments(input: string, stream: number, width: number, hei
     "error",
     "-filter_threads",
     "1",
-    ...localInput,
+    ...boundedLocalInput,
     ...(seekMs ? ["-ss", String(seekMs / 1000)] : []),
     "-i",
     input,
@@ -198,7 +195,7 @@ export function sampleArguments(input: string, { stream, sample_rate, channels }
     "-v",
     "error",
     "-xerror",
-    ...localInput,
+    ...boundedLocalInput,
     "-i",
     input,
     "-map",

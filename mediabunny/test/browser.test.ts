@@ -1,6 +1,3 @@
-// Runs the shared contract in a real browser: bundles page.ts, serves it and
-// the fixtures from localhost, and drives it with Playwright.
-// OPENCUT_BROWSER names a Chromium-family executable to use instead of the search.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -42,8 +39,9 @@ function downloaded(): string[] {
 }
 
 async function launch(): Promise<{ browser: Browser; name: string } | { reasons: string[] }> {
-  const options: { name: string; executablePath?: string; channel?: string }[] = process.env.OPENCUT_BROWSER
-    ? [{ name: process.env.OPENCUT_BROWSER, executablePath: process.env.OPENCUT_BROWSER }]
+  const chromiumExecutableOverride = process.env.OPENCUT_BROWSER;
+  const options: { name: string; executablePath?: string; channel?: string }[] = chromiumExecutableOverride
+    ? [{ name: chromiumExecutableOverride, executablePath: chromiumExecutableOverride }]
     : [
         { name: "Google Chrome", channel: "chrome" },
         ...[chromium.executablePath(), ...downloaded()]
@@ -108,8 +106,8 @@ test("the browser backend passes the shared contract", { timeout: 240_000 }, asy
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    // localhost, not 127.0.0.1, so the page is a secure context.
-    await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`);
+    const secureContextOrigin = `http://localhost:${(server.address() as AddressInfo).port}`;
+    await page.goto(`${secureContextOrigin}/`);
     await page.waitForFunction(() => "run" in globalThis);
     const result = await page.evaluate(
       () => (globalThis as unknown as { run(): Promise<{ userAgent: string; capabilities: Capabilities; outcomes: Outcome[] }> }).run(),

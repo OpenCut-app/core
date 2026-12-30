@@ -12,6 +12,6 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["media/*.ts", "ffmpeg/**/*.ts", "mediabunny/**/*.ts"],
+  "include": ["media/*.ts", "ffmpeg/**/*.ts", "mediabunny/**/*.ts", "lint/*.ts"],
   "exclude": ["**/node_modules/**"]
 }

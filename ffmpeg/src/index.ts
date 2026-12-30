@@ -3,7 +3,7 @@ import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { Capabilities, EncodeOptions, Frames, Info, Job, MediaBackend, Samples } from "../../media/coding.ts";
-import { encodeArguments, frameArguments, localInput, sampleArguments, twoPass } from "./arguments.ts";
+import { encodeArguments, frameArguments, boundedLocalInput, sampleArguments, twoPass } from "./arguments.ts";
 import { capabilitiesOf, codecNames, formatNames, type Build } from "./capabilities.ts";
 import { describe, legacyScript, probeEntries, type Probe } from "./probe.ts";
 import { containers } from "./vocabulary.ts";
@@ -68,14 +68,13 @@ async function run(
   }
 }
 
-// APNG stores delays on individual frames and has no container duration.
-async function animationSeconds(ffprobe: string, path: string, signal?: AbortSignal) {
+async function secondsFromFrameDelays(ffprobe: string, path: string, signal?: AbortSignal) {
   const { stdout } = await execute(
     ffprobe,
     [
       "-v",
       "error",
-      ...localInput,
+      ...boundedLocalInput,
       "-select_streams",
       "v:0",
       "-show_entries",
@@ -103,14 +102,14 @@ export class FfmpegBackend implements MediaBackend<string> {
   async probe(path: string, signal?: AbortSignal): Promise<Info> {
     const { stdout } = await execute(
       this.tools.ffprobe,
-      ["-v", "error", ...localInput, "-show_entries", probeEntries, "-of", "json", "-i", path],
+      ["-v", "error", ...boundedLocalInput, "-show_entries", probeEntries, "-of", "json", "-i", path],
       { windowsHide: true, signal },
     ).catch((error) => {
       signal?.throwIfAborted();
       throw new Error("Cannot read this media file. It may be damaged or unsupported.", { cause: error });
     });
     const probe: Probe = JSON.parse(stdout);
-    return describe(probe, path, () => animationSeconds(this.tools.ffprobe, path, signal));
+    return describe(probe, path, () => secondsFromFrameDelays(this.tools.ffprobe, path, signal));
   }
 
   async encode(input: string, job: Job, options: EncodeOptions<string> = {}): Promise<string> {
@@ -119,13 +118,11 @@ export class FfmpegBackend implements MediaBackend<string> {
     const container = containers[job.container];
     if (!container) throw new Error(`Cannot write ${job.container} files.`);
     let source = input;
-    let cues: string | undefined;
+    let cuesWithoutLegacyStyles: string | undefined;
     if (job.subtitle?.codec === "ass" && (await legacyScript(input))) {
-      // FFmpeg would copy the legacy script header and styles verbatim. Decode
-      // the timed cues through SubRip so the ASS writer generates v4+ styles.
-      cues = target + ".cues.srt";
-      await run(this.tools.ffmpeg, encodeArguments(input, { ...job, container: "srt", subtitle: { codec: "subrip", stream: job.subtitle.stream } }, cues), signal);
-      source = cues;
+      cuesWithoutLegacyStyles = target + ".cues.srt";
+      await run(this.tools.ffmpeg, encodeArguments(input, { ...job, container: "srt", subtitle: { codec: "subrip", stream: job.subtitle.stream } }, cuesWithoutLegacyStyles), signal);
+      source = cuesWithoutLegacyStyles;
       job = { ...job, subtitle: { ...job.subtitle, stream: 0 } };
     }
     const staged = target.endsWith("." + container.extension) ? target : `${target}.${container.extension}`;
@@ -141,9 +138,9 @@ export class FfmpegBackend implements MediaBackend<string> {
       if (job.size_limit && size > job.size_limit && refine) {
         const adjusted = refine(size);
         if (adjusted) {
-          // A second encode reuses the first pass's analysis.
           await unlink(staged);
-          await run(this.tools.ffmpeg, encodeArguments(source, adjusted, staged, twoPass(adjusted) ? 2 : 0, passLog), signal);
+          const secondPassReusingAnalysis = 2;
+          await run(this.tools.ffmpeg, encodeArguments(source, adjusted, staged, twoPass(adjusted) ? secondPassReusingAnalysis : 0, passLog), signal);
           size = (await stat(staged)).size;
           job = adjusted;
         }
@@ -157,7 +154,7 @@ export class FfmpegBackend implements MediaBackend<string> {
       return target;
     } finally {
       if (staged !== target) await unlink(staged).catch(() => {});
-      if (cues) await unlink(cues).catch(() => {});
+      if (cuesWithoutLegacyStyles) await unlink(cuesWithoutLegacyStyles).catch(() => {});
     }
   }
 

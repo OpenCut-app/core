@@ -70,7 +70,6 @@ export const codecs: Record<string, Codec> = {
 interface Container {
   muxer: string;
   demuxer?: string;
-  /** FFmpeg picks the muxer from this filename extension. */
   extension: string;
   options?: string[];
   video?: string[];
@@ -187,8 +186,6 @@ export const containers: Record<string, Container> = {
   pfm: picture("pfm"),
   jls: picture("jpegls", "image2", "jls"),
   xbm: picture("xbm"),
-  // FFmpeg writes neither directly: the adapter wraps raw RGBA pixels in a
-  // Photoshop composite, and a one-sample HEVC MP4 in a HEIF image.
   psd: { muxer: "rawvideo", demuxer: "image2", extension: "rgba", options: ["-f", "rawvideo"], image: ["rgba"] },
   heif: { muxer: "mp4", demuxer: "mov", extension: "mp4", options: ["-f", "mp4"], image: ["hevc"] },
 };

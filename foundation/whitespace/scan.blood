@@ -1,6 +1,5 @@
 namespace foundation.whitespace
 
-/// JavaScript trim includes U+FEFF and excludes U+0085 compared with Unicode White_Space.
 @derive(Copy, Eq)
 pub enum Rule { Unicode, JavaScript }
 

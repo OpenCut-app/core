@@ -41,8 +41,7 @@ export function outputFormat(format: Format): OutputFormat {
   }
 }
 
-/** One-pixel pictures, for browsers without `ImageDecoder` to try decoding. */
-export const samples: Record<string, string> = {
+export const onePixelPictures: Record<string, string> = {
   "image/png":
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWJqaGj4DwAAAP//C4xaGgAAAAZJREFUAwAFjgKCW5ctWAAAAABJRU5ErkJggg==",
   "image/jpeg":
@@ -53,7 +52,7 @@ export const samples: Record<string, string> = {
 };
 
 export async function decodesSample(mime: string) {
-  const sample = samples[mime];
+  const sample = onePixelPictures[mime];
   if (!sample) return false;
   const bytes = Uint8Array.from(atob(sample), (char) => char.charCodeAt(0));
   try {
@@ -70,10 +69,10 @@ export const browser: Platform = {
   canDecode,
   readsImage: async (mime) =>
     typeof ImageDecoder === "undefined" ? decodesSample(mime) : ImageDecoder.isTypeSupported(mime),
-  // A canvas that cannot write a type quietly writes PNG instead.
   writesImage: async (mime) => {
     const canvas = new OffscreenCanvas(1, 1);
     canvas.getContext("2d")!.fillRect(0, 0, 1, 1);
-    return (await canvas.convertToBlob({ type: mime })).type === mime;
+    const fellBackToPng = (await canvas.convertToBlob({ type: mime })).type !== mime;
+    return !fellBackToPng;
   },
 };

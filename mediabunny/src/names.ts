@@ -1,4 +1,3 @@
-// Nothing here touches the browser, so it runs in Node tests.
 import type { AudioCodec, MediaCodec, MetadataTags, VideoCodec } from "mediabunny";
 
 const video: [VideoCodec, string][] = [
@@ -113,11 +112,10 @@ export function sniffImage(bytes: Uint8Array): Image | undefined {
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WEBP") return image("webp");
   if (ascii(bytes, 0, 2) === "BM" && bytes.length >= 26) return image("bmp");
   if (ascii(bytes, 4, 4) === "ftyp") {
-    // An ISO file is AVIF when its major or a compatible brand says so.
     const size = Math.min(bytes.length, new DataView(bytes.buffer, bytes.byteOffset).getUint32(0));
-    const brands = [ascii(bytes, 8, 4)];
-    for (let offset = 16; offset + 4 <= size; offset += 4) brands.push(ascii(bytes, offset, 4));
-    if (brands.includes("avif") || brands.includes("avis")) return image("avif");
+    const majorAndCompatibleBrands = [ascii(bytes, 8, 4)];
+    for (let offset = 16; offset + 4 <= size; offset += 4) majorAndCompatibleBrands.push(ascii(bytes, offset, 4));
+    if (majorAndCompatibleBrands.includes("avif") || majorAndCompatibleBrands.includes("avis")) return image("avif");
   }
   return undefined;
 }

@@ -1,6 +1,5 @@
 namespace foundation.curve
 
-/// Channels keyed together share a timing calculation, even in different color spaces.
 @derive(Copy)
 struct Phase {
     right: u64

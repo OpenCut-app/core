@@ -1,7 +1,3 @@
-// The TypeScript face of `media.coding` (coding/*.blood). Field names and
-// shapes are the JSON the Blood types read and write; keep both in step.
-// The Blood types document what the fields mean.
-
 export type Stream = "video" | "image" | "audio" | "subtitle";
 
 export type Picture = "stream" | "still" | "waveform";
@@ -107,27 +103,16 @@ export interface Info {
 
 export interface EncodeOptions<File> {
   signal?: AbortSignal;
-  /** Fraction of the job done, from 0 to 1. */
   progress?: (fraction: number) => void;
-  /**
-   * Called once when the finished file is larger than `size_limit`, with its
-   * size. Return a job with lower rates to encode again, or nothing to keep it.
-   */
-  refine?: (bytes: number) => Job | undefined;
-  /** Where to write, for a backend that writes named files. */
+  refine?: (oversizedFileBytes: number) => Job | undefined;
   target?: File;
 }
 
-/**
- * Decoding and encoding on one platform. A host creates one backend, passes
- * its `capabilities` to the planner, and runs the planner's jobs on it.
- */
 export interface MediaBackend<File> {
   readonly capabilities: Capabilities;
   probe(file: File, signal?: AbortSignal): Promise<Info>;
   encode(file: File, job: Job, options?: EncodeOptions<File>): Promise<File>;
   frames(file: File, request: Frames, signal?: AbortSignal): Promise<Uint8Array[]>;
-  /** Sample bytes in chunks of any length, as they are decoded. */
   samples(file: File, request: Samples, signal?: AbortSignal): AsyncIterable<Uint8Array>;
 }
 

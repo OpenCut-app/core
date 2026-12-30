@@ -1,16 +1,13 @@
-// The browser half of browser.test.ts: runs the shared contract and a few
-// checks of this adapter's own, and hands the outcomes to the test.
 import { audio, job, video, type Job } from "../../media/coding.ts";
 import { runContract, type Outcome } from "../../media/contract.ts";
 import { createMediabunnyBackend } from "../src/index.ts";
-import { decodesSample, samples } from "../src/platform.ts";
+import { decodesSample, onePixelPictures } from "../src/platform.ts";
 
-// No MIME type: the backend must recognize files by their bytes.
-const load = async (name: string) => new Blob([await (await fetch(`/fixtures/${name}`)).arrayBuffer()]);
+const loadWithoutMimeType = async (name: string) => new Blob([await (await fetch(`/fixtures/${name}`)).arrayBuffer()]);
 
 async function run() {
   const backend = await createMediabunnyBackend();
-  const outcomes: Outcome[] = await runContract(backend, { load, size: async (blob) => blob.size });
+  const outcomes: Outcome[] = await runContract(backend, { load: loadWithoutMimeType, size: async (blob) => blob.size });
   const check = async (name: string, body: () => Promise<string | undefined>) => {
     try {
       const problem = await body();
@@ -23,7 +20,7 @@ async function run() {
 
   await check("[adapter] the fallback picture samples decode", async () => {
     const failed = [];
-    for (const mime of Object.keys(samples)) if (!(await decodesSample(mime))) failed.push(mime);
+    for (const mime of Object.keys(onePixelPictures)) if (!(await decodesSample(mime))) failed.push(mime);
     return failed.length ? `cannot decode ${failed.join(", ")}` : undefined;
   });
 
@@ -37,7 +34,7 @@ async function run() {
 
     await check("[adapter] an abort stops the encoding", async () => {
       const controller = new AbortController();
-      const encoding = backend.encode(await load("clip.mp4"), clip, {
+      const encoding = backend.encode(await loadWithoutMimeType("clip.mp4"), clip, {
         signal: controller.signal,
         progress: (fraction) => fraction > 0 && controller.abort(),
       });
@@ -48,7 +45,7 @@ async function run() {
     await check("[adapter] a file over its size limit is encoded again", async () => {
       const asked: number[] = [];
       const smaller = { ...clip, video: { ...clip.video!, bit_rate: 50_000 } };
-      const result = await backend.encode(await load("clip.mp4"), { ...clip, size_limit: 1000 }, {
+      const result = await backend.encode(await loadWithoutMimeType("clip.mp4"), { ...clip, size_limit: 1000 }, {
         refine: (bytes) => (asked.push(bytes), smaller),
       });
       if (asked.length !== 1) return `refine was called ${asked.length} times`;
@@ -57,7 +54,7 @@ async function run() {
 
     await check("[adapter] a video frame held as a clip keeps the sound", async () => {
       const result = await backend.encode(
-        await load("clip.mp4"),
+        await loadWithoutMimeType("clip.mp4"),
         { ...clip, duration_ms: 1000, video: video({ codec: "vp9", picture: "still", width: 160, height: 120, seek_ms: 500 }) },
       );
       const info = await backend.probe(result);
@@ -69,12 +66,16 @@ async function run() {
 
   await check("[adapter] sound samples follow the requested channels and stop on abort", async () => {
     let bytes = 0;
-    for await (const chunk of backend.samples(await load("tone.mp3"), { stream: 0, sample_rate: 8000, channels: 2 })) bytes += chunk.length;
-    // One second of stereo at 8 kHz, give or take MP3 padding.
-    if (bytes < 7500 * 8 || bytes > 8800 * 8) return `decoded ${bytes / 8} stereo frames, expected about 8000`;
+    for await (const chunk of backend.samples(await loadWithoutMimeType("tone.mp3"), { stream: 0, sample_rate: 8000, channels: 2 })) bytes += chunk.length;
+    const stereoFrames = bytes / 8;
+    const oneSecondOfStereo = 8000;
+    const fewestWithMp3Padding = 7500;
+    const mostWithMp3Padding = 8800;
+    if (stereoFrames < fewestWithMp3Padding || stereoFrames > mostWithMp3Padding)
+      return `decoded ${stereoFrames} stereo frames, expected about ${oneSecondOfStereo}`;
     const controller = new AbortController();
     const error = await (async () => {
-      for await (const _ of backend.samples(await load("clip.mp4"), { stream: 1, sample_rate: 44100, channels: 2 }, controller.signal))
+      for await (const _ of backend.samples(await loadWithoutMimeType("clip.mp4"), { stream: 1, sample_rate: 44100, channels: 2 }, controller.signal))
         controller.abort();
     })().then(() => undefined, (error: unknown) => error);
     return error instanceof DOMException && error.name === "AbortError" ? undefined : `abort ended with ${String(error)}`;
@@ -82,7 +83,7 @@ async function run() {
 
   await check("[adapter] an unwritable job is refused clearly", async () => {
     const error = await backend
-      .encode(await load("tone.wav"), job({ container: "wav", audio: audio({ codec: "dts" }) }))
+      .encode(await loadWithoutMimeType("tone.wav"), job({ container: "wav", audio: audio({ codec: "dts" }) }))
       .then(() => undefined, (error: unknown) => error);
     return error instanceof Error && /cannot write dts/.test(error.message) ? undefined : `ended with ${String(error)}`;
   });

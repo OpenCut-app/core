@@ -69,6 +69,7 @@ async function videoOptions(track: InputVideoTrack, video: Video): Promise<Conve
     const { bestGuessFrameRate } = await track.computeFrameRateMetrics();
     if (bestGuessFrameRate > video.max_frame_rate + 0.01) frameRate = video.max_frame_rate;
   }
+  const copyWouldIgnorePlannedRate = video.bit_rate > 0;
   return {
     codec: videoCodec(video.codec),
     width: video.width || undefined,
@@ -76,8 +77,7 @@ async function videoOptions(track: InputVideoTrack, video: Video): Promise<Conve
     fit: video.width && video.height ? "fill" : undefined,
     frameRate,
     quality: quality(video.bit_rate, video.quality),
-    // A copied stream would ignore the planned rate.
-    forceTranscode: video.bit_rate > 0,
+    forceTranscode: copyWouldIgnorePlannedRate,
   };
 }
 
@@ -142,13 +142,14 @@ async function convert(blob: Blob, job: Job, options: EncodeOptions<Blob>) {
       const audioTrack = job.audio ? pick(tracks, job.audio.stream, "audio") : undefined;
       const video = videoTrack && (await videoOptions(videoTrack, job.video!));
       const seek = (job.video?.seek_ms ?? 0) / 1000;
+      const trimKeepingPlannedLength =
+        seek > 0 ? { start: seek, end: job.duration_ms ? seek + job.duration_ms / 1000 : undefined } : undefined;
       run.conversion = await Conversion.init({
         input,
         output: run.output,
         video: (track) => (track === videoTrack ? video : { discard: true }),
         audio: (track) => (track === audioTrack ? audioOptions(job.audio!) : { discard: true }),
-        // Reading from a later point keeps the planned length.
-        trim: seek > 0 ? { start: seek, end: job.duration_ms ? seek + job.duration_ms / 1000 : undefined } : undefined,
+        trim: trimKeepingPlannedLength,
         tags: {},
         showWarnings: false,
       });
@@ -177,7 +178,6 @@ async function hold(blob: Blob, job: Job, options: EncodeOptions<Blob>) {
       if (input && job.audio) {
         if (await imageOf(blob)) throw new Error("A picture has no sound to add.");
         audioTrack = pick(await tracksOf(input), job.audio.stream, "audio");
-        // Composable: this conversion only drives the sound; the picture is added below.
         run.conversion = await Conversion.init({
           input,
           output: run.output,

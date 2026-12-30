@@ -87,7 +87,6 @@ pub fn scaling(factor: Point) -> Affine {
     Affine { x_axis: point(factor.x, 0.0), y_axis: point(0.0, factor.y), origin: ZERO }
 }
 
-/// Clockwise on a y-down canvas.
 pub fn rotation(degrees: f32) -> Affine {
     let pair = std.f64.sin_cos((degrees * RADIANS_PER_DEGREE).to_f64())
     let sin = pair.0.to_f32()
@@ -118,4 +117,10 @@ pub fn union(a: Rect, b: Rect) -> Rect {
     let other = b.origin.plus(b.size)
     let max = point(far.x.max(other.x), far.y.max(other.y))
     Rect { origin: min, size: max.minus(min) }
+}
+
+test "a positive rotation turns clockwise on a y-down canvas" {
+    let turned = rotation(90.0).apply(point(1.0, 0.0))
+    assert turned.x.abs() < 1e-6
+    assert (turned.y - 1.0).abs() < 1e-6
 }

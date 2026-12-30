@@ -1,14 +1,12 @@
 namespace foundation.time
 
-// At fractional rates a wall second can begin between frame boundaries.
 pub fn format_timecode(value: Fraction, rate: Fraction, mut out: [u8]) -> u64 {
     let at = if value.n <= 0 { ZERO } else { value }
     let seconds = at.n.to_u64() / at.d
-    let first = index(Fraction { n: seconds.to_i64(), d: 1 }, rate, .Ceil)
+    let first_frame_of_wall_second = index(Fraction { n: seconds.to_i64(), d: 1 }, rate, .Ceil)
     let current = index(at, rate, .Floor)
-    let frame = if less(current, first) { 0u64 } else { minus(current, first).lo }
+    let frame = if less(current, first_frame_of_wall_second) { 0u64 } else { minus(current, first_frame_of_wall_second).lo }
     let fields = [seconds / 3600, seconds / 60 % 60, seconds % 60, frame]
-    // Hours and frames each fit in 20 digits. Minutes and seconds take two each, plus three separators.
     let text = [0u8; 47]
     let cursor = 0u64
     for field in fields {
@@ -65,4 +63,11 @@ test "timecode reports wide hours and frame numbers before writing any digits" {
     assert format_timecode(at, rate, mut text) == expected.len()
     assert std.bytes.eq(text[0..expected.len()], expected)
     assert text[expected.len()] == 42
+}
+
+test "the widest hours and frame numbers fit the 47-byte timecode buffer" {
+    let widest_rate = Fraction { n: std.i64.MAX, d: 1 }
+    let widest_mid_second = Fraction { n: std.i64.MAX, d: 2 }
+    let text = [0u8; 64]
+    assert format_timecode(widest_mid_second, widest_rate, mut text) <= 47
 }

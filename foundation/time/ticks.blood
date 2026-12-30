@@ -1,11 +1,9 @@
 namespace foundation.time
 
-// Bias into unsigned order. Two timestamps can be more than i64.MAX ticks
-// apart even when the final timestamp or index fits.
-priv const BIAS: u64 = 1u64 << 63
+priv const UNSIGNED_ORDER_BIAS: u64 = 1u64 << 63
 
 priv fn biased(value: i64) -> u64 {
-    if value < 0 { BIAS - value.unsigned_abs() } else { BIAS + value.to_u64() }
+    if value < 0 { UNSIGNED_ORDER_BIAS - value.unsigned_abs() } else { UNSIGNED_ORDER_BIAS + value.to_u64() }
 }
 
 pub fn distance(from: i64, to: i64) -> u64 { biased(to).saturating_sub(biased(from)) }
@@ -14,7 +12,7 @@ priv fn shifted(start: i64, negative: bool, amount: std.u64.Wide) -> i64 {
     if amount.hi != 0 { return if negative { std.i64.MIN } else { std.i64.MAX } }
     let ordinal = biased(start)
     let target = if negative { ordinal.saturating_sub(amount.lo) } else { ordinal.saturating_add(amount.lo) }
-    if target < BIAS { std.i64.MIN + target.to_i64() } else { (target - BIAS).to_i64() }
+    if target < UNSIGNED_ORDER_BIAS { std.i64.MIN + target.to_i64() } else { (target - UNSIGNED_ORDER_BIAS).to_i64() }
 }
 
 pub fn ticks(at: Fraction, rate: Fraction, rounding: Rounding, origin: i64) -> i64 {

@@ -37,8 +37,8 @@ test("the FFmpeg backend passes every contract scenario it reports", { skip: !in
       if (outcome.status !== "pass") console.log(`${outcome.status}: ${outcome.name}${outcome.detail ? ` — ${outcome.detail}` : ""}`);
     }
     assert.deepEqual(outcomes.filter((outcome) => outcome.status === "fail"), []);
-    // A full build reports every scenario; none may be skipped there.
-    if (process.env.OPENCUT_FULL_FFMPEG) assert.deepEqual(outcomes.filter((outcome) => outcome.status === "skip"), []);
+    const fullBuildSkipsNothing = Boolean(process.env.OPENCUT_FULL_FFMPEG);
+    if (fullBuildSkipsNothing) assert.deepEqual(outcomes.filter((outcome) => outcome.status === "skip"), []);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

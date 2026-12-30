@@ -23,8 +23,6 @@ pub enum GradientKind {
     Radial { center: foundation.geom.Point, size: RadialSize }
 }
 
-/// Linear gradients run from origin to end. Radial gradients use origin as
-/// the center and end as the two radii, all in pixels.
 @derive(Copy)
 @repr(C)
 pub struct GradientFrame {
@@ -43,17 +41,17 @@ pub fn gradient_frame(kind: GradientKind, period: f32, width: f32, height: f32) 
             GradientFrame { origin: start, end: start.plus(direction.times(2.0).times(period)) }
         }
         .Radial { center, size } => {
-            let origin = center.scale(box_size)
-            let end = match size {
+            let pixel_center = center.scale(box_size)
+            let pixel_radii = match size {
                 .Circle => {
-                    let dx = origin.x.max(width - origin.x)
-                    let dy = origin.y.max(height - origin.y)
+                    let dx = pixel_center.x.max(width - pixel_center.x)
+                    let dy = pixel_center.y.max(height - pixel_center.y)
                     let radius = std.f32.hypot(dx, dy)
                     foundation.geom.point(radius, radius)
                 }
                 .Ellipse { radii } => radii.scale(box_size)
             }
-            GradientFrame { origin, end }
+            GradientFrame { origin: pixel_center, end: pixel_radii }
         }
     }
 }

@@ -2,12 +2,8 @@ import { Conversion, NullTarget, Output, WavOutputFormat, type AudioSample } fro
 import type { Samples } from "../../media/coding.ts";
 import { open, pick, tracksOf } from "./media.ts";
 
-const ahead = 16;
+const queuedBeforeWaitingForReader = 16;
 
-/**
- * A conversion to float WAV does the decoding, mixing and resampling; its
- * samples are taken as they pass, and the file itself is thrown away.
- */
 export async function* samples(blob: Blob, request: Samples, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
   signal?.throwIfAborted();
   const input = open(blob);
@@ -21,8 +17,7 @@ export async function* samples(blob: Blob, request: Samples, signal?: AbortSigna
     sample.copyTo(bytes, options);
     queue.push(bytes);
     wake();
-    // Wait while the reader is behind; the sample goes on to the discarded file.
-    return queue.length < ahead ? sample : new Promise<AudioSample>((resolve) => (drained = () => resolve(sample)));
+    return queue.length < queuedBeforeWaitingForReader ? sample : new Promise<AudioSample>((resolve) => (drained = () => resolve(sample)));
   };
 
   let conversion: Conversion | undefined;

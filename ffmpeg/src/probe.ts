@@ -28,9 +28,8 @@ export interface Probe {
 export const probeEntries =
   "format=format_name,duration:format_tags:stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,r_frame_rate,duration,nb_frames,channels,sample_rate:stream_disposition=attached_pic:stream_side_data=rotation";
 
-// FFmpeg's codec names already are the media vocabulary, except these.
-const codecNames: Record<string, string> = { mjpeg: "jpeg", mpeg2video: "mpeg2" };
-export const codecName = (name: string) => codecNames[name] ?? name;
+const vocabularyNamesUnlikeFfmpeg: Record<string, string> = { mjpeg: "jpeg", mpeg2video: "mpeg2" };
+export const codecName = (name: string) => vocabularyNamesUnlikeFfmpeg[name] ?? name;
 
 const pictureContainers: Record<string, string> = {
   jpeg: "jpeg",
@@ -101,7 +100,6 @@ async function readHeader(path: string, length: number) {
   }
 }
 
-// FFmpeg calls both legacy SSA and modern ASS scripts "ass".
 export async function legacyScript(path: string) {
   return /^(?:ScriptType:\s*v4\.00|\[V4 Styles\])\s*$/im.test((await readHeader(path, 16384)).toString("utf8"));
 }
@@ -127,8 +125,8 @@ function track(stream: Stream, still: boolean): VideoTrack {
 export async function describe(probe: Probe, path: string, duration?: () => Promise<number>): Promise<Info> {
   const { streams, format } = probe;
   const pictures = streams.filter((s) => s.codec_type === "video" && !s.disposition?.attached_pic && s.width && s.height);
-  // Animated AVIF stores both a primary still and a timed track.
-  const video = pictures.find((s) => Number(s.nb_frames) > 1) ?? pictures[0];
+  const timedTrackBesidePrimaryStill = pictures.find((s) => Number(s.nb_frames) > 1);
+  const video = timedTrackBesidePrimaryStill ?? pictures[0];
   const audio = streams.find((s) => s.codec_type === "audio" && s.channels);
   const subtitle = streams.find((s) => s.codec_type === "subtitle");
   const single = Number(video?.nb_frames) === 1;

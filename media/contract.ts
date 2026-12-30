@@ -1,6 +1,3 @@
-// Scenarios every backend must pass for the work it reports. Each adapter's
-// tests run them in their own environment: FFmpeg in Node, Mediabunny in a
-// browser. A scenario a backend does not report is skipped, never failed.
 import { audio, job, reads, video, writes, type Info, type Job, type MediaBackend, type Stream } from "./coding.ts";
 
 export interface Fixture {
@@ -229,7 +226,6 @@ export function compare(info: Info, expected: Expectation, bytes?: number): stri
 
 export interface Harness<File> {
   load(name: string): Promise<File>;
-  /** Where a backend that writes named files puts a scenario's output. */
   target?(scenario: string, container: string): File;
   size?(file: File): Promise<number>;
 }
@@ -299,8 +295,8 @@ export async function runContract<File>(backend: MediaBackend<File>, harness: Ha
       const problems: string[] = [];
       if (frames.length !== 3) problems.push(`returned ${frames.length} frames, expected 3`);
       if (frames.some((frame) => frame.length !== 144)) problems.push("a frame is not 16 × 9 bytes");
-      // testsrc2 is colorful: a frame of one flat value means nothing was decoded.
-      if (frames.some((frame) => frame.every((value) => value === frame[0]))) problems.push("a frame is blank");
+      const decodedNothing = (frame: Uint8Array) => frame.every((value) => value === frame[0]);
+      if (frames.some(decodedNothing)) problems.push("a frame is blank");
       return problems;
     });
   }
@@ -321,8 +317,11 @@ export async function runContract<File>(backend: MediaBackend<File>, harness: Ha
         bytes += chunk.length;
       }
       const problems: string[] = [];
-      // One second of mono sound at 16 kHz, give or take encoder padding.
-      if (bytes < 15000 * 4 || bytes > 17000 * 4) problems.push(`decoded ${bytes / 4} samples, expected about 16000`);
+      const oneSecondOfMono = 16000;
+      const encoderPadding = 1000;
+      const samples = bytes / 4;
+      if (samples < oneSecondOfMono - encoderPadding || samples > oneSecondOfMono + encoderPadding)
+        problems.push(`decoded ${samples} samples, expected about ${oneSecondOfMono}`);
       if (peak < 0.1 || peak > 1.01) problems.push(`peak level ${peak.toFixed(3)} is not a decoded tone`);
       return problems;
     });

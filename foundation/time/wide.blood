@@ -30,7 +30,6 @@ priv fn div_rem(n: std.u64.Wide, d: u64) -> (std.u64.Wide, u64) {
     (std.u64.Wide { hi: n.hi / d, lo: lo }, rem)
 }
 
-// A two-word divisor leaves at most one word of quotient.
 priv fn divide(n: std.u64.Wide, d: std.u64.Wide) -> (std.u64.Wide, std.u64.Wide) {
     if d.hi == 0 {
         let (q, r) = div_rem(n, d.lo)
@@ -38,7 +37,7 @@ priv fn divide(n: std.u64.Wide, d: std.u64.Wide) -> (std.u64.Wide, std.u64.Wide)
     }
     if less(n, d) { return (word(0), n) }
     let bits = d.hi.leading_zeros() - n.hi.leading_zeros()
-    let q = 0u64
+    let one_word_quotient = 0u64
     let r = n
     loop {
         let shifted = if bits == 0 { d } else {
@@ -48,13 +47,13 @@ priv fn divide(n: std.u64.Wide, d: std.u64.Wide) -> (std.u64.Wide, std.u64.Wide)
             }
         }
         if !less(r, shifted) {
-            q |= 1u64 << bits
+            one_word_quotient |= 1u64 << bits
             r = minus(r, shifted)
         }
         if bits == 0 { break }
         bits -= 1
     }
-    (word(q), r)
+    (word(one_word_quotient), r)
 }
 
 priv fn gcd(a: u64, b: u64) -> u64 {

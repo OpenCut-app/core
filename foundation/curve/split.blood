@@ -51,7 +51,7 @@ fn cut_bezier(start: Key, points: Bezier, cut: Key, end: Key, space: Space, mut 
     let t = foundation.time.proportion(start.time, end.time, cut.time)
     let parts = split_segment(curve, t)
     let middle = cut
-    if !parts.bounded() {
+    if !parts.fits_css_easing() {
         let halves = halve_segment(curve)
         let at = interior_time(start.time, end.time, cut.time, halves.before.end.x)
         if at.d > 0 {
@@ -88,8 +88,6 @@ fn append(mut out: Vec<Key>, start: Key, end: Key, span: Span, space: Space) fai
         return
     }
 
-    // A nonconstant cubic with equal endpoints can cross their value at
-    // most once inside the span. Two interior samples find a distinct key.
     let best: f32 = -1.0
     let a = linear_key(start.time, start.value)
     let b = a

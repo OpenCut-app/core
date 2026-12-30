@@ -13,8 +13,6 @@ struct Point {
     pub y: f64
 }
 
-/// Unlike a Bezier, a span's controls still describe motion when both
-/// endpoints have the same y.
 @derive(Copy)
 struct Span {
     pub start: Point
@@ -33,15 +31,14 @@ fn split_segment(segment: Segment, t: f64) -> Halves {
     split_span(segment_span(segment), t)
 }
 
-/// CSS easing requires both time controls to lie within their segment.
-fn Halves.bounded(halves: Halves) -> bool {
+fn Halves.fits_css_easing(halves: Halves) -> bool {
     has_bounded_times(halves.before) && has_bounded_times(halves.after)
 }
 
-/// Parameter 1/2 orders both control polygons in time, so further cuts of
-/// either half stay valid.
+priv const CUT_KEEPING_CONTROLS_IN_TIME_ORDER: f64 = 0.5
+
 fn halve_segment(segment: Segment) -> Halves {
-    subdivide(segment_span(segment), 0.5)
+    subdivide(segment_span(segment), CUT_KEEPING_CONTROLS_IN_TIME_ORDER)
 }
 
 fn split_span(span: Span, t: f64) -> Halves {
@@ -50,17 +47,15 @@ fn split_span(span: Span, t: f64) -> Halves {
     subdivide(span, u)
 }
 
-/// Normalizing against the rounded keys `from` and `to` prevents a tiny
-/// rounding error in a small value span from scaling an entire excursion.
-fn fit_span(span: Span, from: f64, to: f64) -> Option<Bezier> {
+fn fit_span(span: Span, rounded_from: f64, rounded_to: f64) -> Option<Bezier> {
     let width = span.end.x - span.start.x
-    let height = to - from
+    let height = rounded_to - rounded_from
     if height == 0.0 { return .None }
     let bezier = Bezier {
         x1: ((span.c1.x - span.start.x) / width).to_f32()
-        y1: ((span.c1.y - from) / height).to_f32()
+        y1: ((span.c1.y - rounded_from) / height).to_f32()
         x2: ((span.c2.x - span.start.x) / width).to_f32()
-        y2: ((span.c2.y - from) / height).to_f32()
+        y2: ((span.c2.y - rounded_from) / height).to_f32()
     }
     if clamp_times(mut bezier) { .Some(bezier) } else { .None }
 }

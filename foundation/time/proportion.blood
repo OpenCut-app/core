@@ -7,8 +7,6 @@ struct Distance {
     low: u64
 }
 
-// The common denominator for three times can be 192 bits. The distances
-// used in comparisons and ratios never have to fit in a stored Fraction.
 fn distance_units(a: Fraction, b: Fraction, third: Fraction) -> Distance {
     let x = std.u64.mul_wide(a.n.unsigned_abs(), b.d)
     let y = std.u64.mul_wide(b.n.unsigned_abs(), a.d)
@@ -31,8 +29,7 @@ pub fn nearer_end(start: Fraction, end: Fraction, at: Fraction) -> bool {
     left.low > right.low
 }
 
-// Preserve the first 64 bits and a sticky bit for round-to-even conversion.
-fn significant(top: u64, next: u64, sticky: bool) -> f64 {
+fn significand_with_sticky_bit(top: u64, next: u64, sticky: bool) -> f64 {
     let shift = top.leading_zeros()
     let bits = top << shift
     if shift != 0 { bits |= next >> (64 - shift) }
@@ -42,8 +39,8 @@ fn significant(top: u64, next: u64, sticky: bool) -> f64 {
 
 fn Distance.as_float(x: Distance) -> f64 {
     let word = 18446744073709551616.0f64
-    if x.high != 0 { return significant(x.high, x.middle, x.low != 0) * word * word }
-    if x.middle != 0 { return significant(x.middle, x.low, false) * word }
+    if x.high != 0 { return significand_with_sticky_bit(x.high, x.middle, x.low != 0) * word * word }
+    if x.middle != 0 { return significand_with_sticky_bit(x.middle, x.low, false) * word }
     x.low.to_f64()
 }
 

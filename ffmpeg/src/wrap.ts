@@ -1,5 +1,3 @@
-// Containers FFmpeg cannot write, built from what it can.
-
 function u32(...values: number[]) {
   const bytes = Buffer.alloc(values.length * 4);
   values.forEach((value, i) => bytes.writeUInt32BE(value, i * 4));
@@ -21,15 +19,13 @@ function child(parent: Buffer, name: string, at = 0): Buffer {
   throw new Error(`The encoded photo has no ${name} box.`);
 }
 
-// FFmpeg writes one length-prefixed HEVC sample and its decoder configuration.
-// Reference that sample as a primary HEIF image, preserving the original pixels.
-export function heif(movie: Buffer, width: number, height: number) {
+export function heif(oneSampleHevcMovie: Buffer, width: number, height: number) {
   const sampleTable = ["moov", "trak", "mdia", "minf", "stbl", "stsd"].reduce(
     (parent, type) => child(parent, type),
-    movie,
+    oneSampleHevcMovie,
   );
   const config = child(child(sampleTable, "hvc1", 8), "hvcC", 78);
-  const sample = child(movie, "mdat");
+  const sample = child(oneSampleHevcMovie, "mdat");
   const fileType = box("ftyp", Buffer.from("heic"), u32(0), Buffer.from("mif1heic"));
   const item = box("infe", u32(2 << 24, 1 << 16), Buffer.from("hvc1Image\0"));
   const properties = box(
@@ -52,20 +48,19 @@ export function heif(movie: Buffer, width: number, height: number) {
   return Buffer.concat([fileType, box("mdat", sample), meta]);
 }
 
-// A flattened PSD has an uncompressed composite with one plane per channel.
 export function photoshop(rgba: Buffer, width: number, height: number) {
   const count = width * height;
   if (rgba.length !== count * 4) throw new Error("Missing Photoshop pixels.");
-  const data = Buffer.alloc(40 + rgba.length);
-  data.write("8BPS");
-  data.writeUInt16BE(1, 4);
-  data.writeUInt16BE(4, 12);
-  data.writeUInt32BE(height, 14);
-  data.writeUInt32BE(width, 18);
-  data.writeUInt16BE(8, 22);
-  data.writeUInt16BE(3, 24);
+  const planarComposite = Buffer.alloc(40 + rgba.length);
+  planarComposite.write("8BPS");
+  planarComposite.writeUInt16BE(1, 4);
+  planarComposite.writeUInt16BE(4, 12);
+  planarComposite.writeUInt32BE(height, 14);
+  planarComposite.writeUInt32BE(width, 18);
+  planarComposite.writeUInt16BE(8, 22);
+  planarComposite.writeUInt16BE(3, 24);
   for (let i = 0; i < count; i++) {
-    for (let c = 0; c < 4; c++) data[40 + c * count + i] = rgba[i * 4 + c];
+    for (let c = 0; c < 4; c++) planarComposite[40 + c * count + i] = rgba[i * 4 + c];
   }
-  return data;
+  return planarComposite;
 }

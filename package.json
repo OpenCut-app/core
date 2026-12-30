@@ -8,11 +8,15 @@
     "mediabunny"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present",
+    "prepare": "git config core.hooksPath .githooks",
+    "lint": "eslint --max-warnings 0 . && node --experimental-strip-types lint/no-comments.ts",
+    "test": "npm run lint && npm test --workspaces --if-present",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@typescript-eslint/parser": "8.79.0",
+    "eslint": "10.17.0",
     "typescript": "6.0.3"
   }
 }
