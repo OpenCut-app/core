@@ -1,21 +1,17 @@
-The building blocks every OpenCut product is made of.
+# core
 
-- [foundation](foundation/) provides time, geometry, color, curves and byte utilities.
-- [media](media/) calculates stream timestamps, audio sample positions and video bitrates, and defines how products decode and encode media without knowing which backend does it.
-- [ffmpeg](ffmpeg/) is that backend in Node, through the FFmpeg and ffprobe command-line tools.
-- [mediabunny](mediabunny/) is that backend in browsers, through Mediabunny, WebCodecs and the canvas.
+Code shared by OpenCut's [editor](https://github.com/OpenCut-app/editor) and [toys](https://github.com/OpenCut-app/toys).
 
-`foundation` and `media` are Blood packages. The two backends are TypeScript packages; they depend on `media`, never the reverse.
+## How to use it
 
-## Commands
+In another project's Blood package:
 
-```sh
-blood check && blood test             # the Blood packages
-npm ci && npm test                    # the backends, against the shared contract
-node node_modules/typescript/bin/tsc --noEmit -p .
 ```
-
-The FFmpeg tests need `ffmpeg` and `ffprobe` on `PATH` (or `OPENCUT_FFMPEG_FOLDER`). The browser tests use an installed Chrome, Playwright's Chromium, or the browser at `OPENCUT_BROWSER`, and skip when none starts.
+Dep {
+    name: "media"
+    source: .Git { url: "https://github.com/OpenCut-app/core.git", rev: "<commit>", path: "media" }
+}
+```
 
 ## License
 
