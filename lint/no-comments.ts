@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { basename, extname } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, extname, relative } from "node:path";
 
 type Rule = (text: string) => number[];
 
@@ -87,9 +87,13 @@ const rulesByName: Record<string, Rule> = {
   LICENSE: noCommentSyntax,
 };
 
-const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
+const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
   .split("\0")
-  .filter((file) => file && existsSync(file) && !lintedByEslint.has(extname(file)));
+  .filter((file) => file && existsSync(file));
+
+const files = [...new Set(listed.map((file) => relative(process.cwd(), realpathSync(file))))].filter(
+  (file) => statSync(file).isFile() && !lintedByEslint.has(extname(file)),
+);
 
 const problems: string[] = [];
 for (const file of files) {
